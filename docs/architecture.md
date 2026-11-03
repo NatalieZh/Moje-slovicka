@@ -39,9 +39,6 @@ the persisted schema in this phase. Future adapters must preserve card identity.
 
 ## Known baseline risks to resolve in separate issues
 
-- Import update blanks optional fields omitted from the file.
-- Matching by lemma can select a different context or book.
-- Import ignores language and unknown version.
 - Books are linked by title although book metadata has IDs.
 - Review counts and history can differ; preserve both without recomputation.
 - Language configuration and sorting are hardcoded; review mode is circular,
@@ -115,11 +112,48 @@ same bindings; keyboard activation and image error handling use listeners too.
 There is no window function bridge or executable inline event attribute in the
 live application. Theme persistence is behind a separate preference adapter.
 
-The legacy import matching and omitted-field behavior are deliberately retained
-for issue #4. Book title links and media policy remain compatible pending #5.
+Import matching and omitted-field handling are now separated as described in
+issue #4 below. Book title links and media policy remain compatible pending #5.
 No database, storage schema or data migration is introduced.
 
 Validation includes strict compilation, command-level identity/history and
 failure checks, and isolated browser comparisons against the unchanged HTML
 reference at mobile and desktop widths in both themes. The historical module
 and original reference HTML are not deployed.
+
+
+## Safe import planning (issue #4)
+
+`card-files.ts` validates version-1 files and legacy root arrays, copying only
+editable string fields. Optional fields remain absent when omitted; empty
+strings are retained as explicit clearing. IDs, progress and unrelated fields
+in the source file are never copied to existing cards. An optional root language
+must be cs/en and match the selected target dictionary. A malformed row rejects
+the whole file before a preview can be committed.
+
+`import-plan.ts` separates matching, bulk decisions and batch application.
+Candidates include exact word/context matches and related word/lemma examples;
+the UI exposes each candidate's word, book and context for an explicit choice.
+An explicit bulk update prefers a unique exact word/context match, narrowed by
+book when supplied. Otherwise it can select a unique related candidate within
+the specified book (or across all books when omitted). Ambiguous matches and
+candidates from a different explicitly specified book remain skipped. Choices
+are displayed with full candidate details and an action count before confirmation.
+Default row choices skip existing candidates and repeated batch identities
+(word/context/book); a user can explicitly override them or bulk-create copies.
+Two rows cannot update one card in the same batch. Missing targets and unknown
+decisions fail instead of falling back to a new card.
+
+The preview captures its target language and a signature of that dictionary's
+cards. A language switch retains the preview and row decisions but requires
+returning to its target before committing. Application commands always apply
+to the preview's language, independently of the current UI language. If the
+cards changed after preview, the signature check rejects the stale plan before
+applying any row. Restoring a backup clears any previous preview.
+
+The application revalidates content and decisions inside the serialized snapshot
+transaction. Only content supplied by the file is assigned on an update;
+existing IDs, counters, reviews and unknown stored fields remain untouched.
+The full batch is published only after persistence succeeds. A failed write
+leaves the original data and preview reusable. No storage schema change or
+migration is involved.
