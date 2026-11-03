@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.vs/
+*.user
+*.suo
+TestResults/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+# Personal exports and local working material must never be published.
+*backup*.json
+backups/
+private/
+local-data/
+*.log
