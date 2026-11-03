@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.zip binary
+*.webp binary
+# Preserve the reference prototype byte-for-byte.
+moje_slovicka_v04_18.html -text
