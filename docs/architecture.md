@@ -15,9 +15,9 @@
 
 The original HTML remains unchanged. The working copy separates markup, CSS and
 the browser script, then extracts dictionary display rules into a typed module.
-The remaining JavaScript is deliberately retained in a compatibility module.
-Inline handlers are temporarily bridged to window; removing them belongs to the
-UI decomposition task. This is an intermediate state, not the final architecture.
+The former compatibility module remains untouched as a historical reference,
+but is no longer imported or included in the build. The live application now
+compiles only TypeScript, with strict checks.
 
 The build publishes only markup, CSS, compiled modules and the two AI Skill ZIPs.
 Personal JSON backups, the handoff, the reference HTML and local user media are
@@ -93,3 +93,33 @@ and offline Skill downloads with the baseline. Check ID and history preservation
 through edits, imports and reloads. Never run tests against live user storage.
 
 Automated module/build checks do not replace browser visual acceptance.
+
+
+## Typed screens and application commands (issue #3)
+
+The composition root (`src/main.ts`) connects browser storage, theme preferences
+and VocabularyApplication to the UI. Home, Dictionary, Add, Study and Help have
+separate typed modules under `src/ui/screens/`; the two editors have their own
+modules. Static markup, CSS, IDs and screen content retain the v0.4.18 baseline.
+
+The UI sends card, book, language, import and review commands through
+VocabularyCommands. VocabularySession still serializes and validates atomic
+snapshot saves. VocabularyApplication publishes the committed snapshot only
+after persistence succeeds. UI code has no direct localStorage access, and
+renders, closes editors or advances study only after a successful command.
+Existing counters and reviews are preserved independently.
+
+Declarative `data-click/change/input/submit` attributes are dispatched through
+explicit event listeners. Dynamic book, dictionary and import controls use the
+same bindings; keyboard activation and image error handling use listeners too.
+There is no window function bridge or executable inline event attribute in the
+live application. Theme persistence is behind a separate preference adapter.
+
+The legacy import matching and omitted-field behavior are deliberately retained
+for issue #4. Book title links and media policy remain compatible pending #5.
+No database, storage schema or data migration is introduced.
+
+Validation includes strict compilation, command-level identity/history and
+failure checks, and isolated browser comparisons against the unchanged HTML
+reference at mobile and desktop widths in both themes. The historical module
+and original reference HTML are not deployed.
