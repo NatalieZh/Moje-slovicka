@@ -39,15 +39,30 @@ the persisted schema in this phase. Future adapters must preserve card identity.
 
 ## Known baseline risks to resolve in separate issues
 
-- Invalid current storage can be replaced by legacy/sample data during load.
 - Import update blanks optional fields omitted from the file.
 - Matching by lemma can select a different context or book.
-- Some actions show completion even when persistence fails.
-- Restore validation is shallow; import ignores language and unknown version.
+- Import ignores language and unknown version.
 - Books are linked by title although book metadata has IDs.
 - Review counts and history can differ; preserve both without recomputation.
 - Language configuration and sorting are hardcoded; review mode is circular,
   not spaced repetition. Preserve that behavior during decomposition.
+
+## Safe localStorage persistence
+
+The typed adapter validates the existing version-2 snapshot without stripping
+unknown fields or recomputing counters/history. Only an absent key permits the
+prototype's original sample initialization or old-key compatibility path.
+Invalid current data and invalid legacy data are never overwritten automatically.
+
+VocabularySession serializes changes against the last successful snapshot.
+Rejected edits do not change the committed UI data, later writes, or exports.
+Import retains its preview after failure. Editors retain input for retry, and
+review navigation advances only after a successful write. Restore validates
+before confirmation and uses the same commit boundary.
+
+Load errors show a recovery screen with an exact raw-data download, retry and
+validated backup restore. No database or schema change is involved. This phase
+does not implement cross-tab conflict resolution or cloud synchronization.
 
 ## Acceptance before broader rollout
 
