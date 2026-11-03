@@ -26,13 +26,12 @@ test('initial load shows status and keeps navigation disabled until ready', asyn
     contentType: 'text/javascript',
     body: `
       import { LocalStorageRepository } from './infrastructure/local-storage-repository.js';
-      import { mountPrototype } from './legacy/prototype.js';
       const load = LocalStorageRepository.prototype.load;
       LocalStorageRepository.prototype.load = async function () {
         await new Promise(resolve => { window.__releaseLoad = resolve; });
         return load.call(this);
       };
-      mountPrototype();
+      await import('./main.js?held-load');
     `
   }));
   await page.goto('/');
@@ -76,7 +75,7 @@ test('a held import shows progress and repeated calls produce only one save', as
   await expect(page.locator('#importPreview')).toContainText('nové');
   await expect(page.getByRole('status')).toHaveCount(0);
   await holdWrites(page);
-  await page.evaluate(() => { window.commitImport(); window.commitImport(); });
+  await page.evaluate(() => { const button = document.querySelector('[data-click=commitImport]'); button.dispatchEvent(new MouseEvent('click', { bubbles: true })); button.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await expect(page.getByRole('status')).toHaveText('Импортируем карточки…');
   const button = page.locator('#importPreview button.btn');
   await expect(button).toHaveText('Импортируем карточки…');
