@@ -28,7 +28,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   const home = new HomeScreen(ui), dictionary = new DictionaryScreen(ui), add = new AddScreen(ui);
   const study = new StudyScreen(ui), help = new HelpScreen(ui), editor = new CardEditor(ui), books = new BookEditor(ui);
   let restoring = false;
-  function render(): void { home.render(); dictionary.render(); study.render(); }
+  function render(): void { home.render(); dictionary.render(); study.render(); add.updateTargetNotice(); }
   function navigate(page: Page): void {
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === page));
     document.querySelectorAll<HTMLElement>('.nav button').forEach(node => node.classList.toggle('active', node.dataset.p === page));
@@ -60,7 +60,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
       await paintActivity();
       if (!confirm('Заменить все локальные словари содержимым резервной копии?')) return;
       await runWithActivity('Восстанавливаем данные…', async () => {
-        await application.restore(incoming); study.reset(); render(); closeRecovery();
+        await application.restore(incoming); add.cancel(); study.reset(); render(); closeRecovery();
       }, source);
       if (recovering && !document.getElementById('storageRecovery')) element('langBtn').focus();
     } catch (error) { await paintActivity(); alert('Не удалось восстановить: ' + errorMessage(error)); }
@@ -92,6 +92,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     rate: source => runWithActivity('Сохраняем ответ…', () => study.rate(source.dataset.remembered === 'true'), source),
     showImportHelp: () => help.showImportHelp(), downloadImportExample: busy('Готовим пример файла…', () => help.downloadExample()),
     loadImport: source => loadImport(source as HTMLInputElement),
+    importChoice: source => add.showChoice(Number(source.dataset.choice)),
     applyBulkImport: () => add.applyBulk(), cancelImport: () => add.cancel(),
     commitImport: busy('Импортируем карточки…', () => add.commit()),
     exportData: busy('Готовим резервную копию…', () => download('moje-slovicka-backup-v03.json', structuredClone(application.snapshot))),

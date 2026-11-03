@@ -1,9 +1,10 @@
 import type { Book, Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { VocabularySession } from './vocabulary-session.js';
+import { applyImportPlan, type ImportPreview, type ImportCounts } from './import-plan.js';
 
 export type CardFields = Pick<Card, 'word' | 'translation' | 'context' | 'lemma' | 'gender' | 'partOfSpeech' | 'book' | 'note' | 'image'>;
 export interface BookFields { old: string; title: string; author: string; cover: string | null }
-export interface ImportCounts { created: number; updated: number; skipped: number }
+
 
 export function ensureBooks(snapshot: VocabularySnapshot, createId: () => string): void {
   for (const language of ['cs', 'en'] as const) {
@@ -72,19 +73,10 @@ export class VocabularyCommands {
     return this.update(draft => { draft.activeLanguage = language; });
   }
 
-  importCards(language: LearningLanguage, incoming: CardFields[], choices: string[], counts: ImportCounts): Promise<VocabularySnapshot> {
-    return this.update(draft => {
-      const cards = draft.languages[language].cards;
-      incoming.forEach((fields, index) => {
-        const choice = choices[index];
-        if (choice === 'skip') { counts.skipped++; return; }
-        if (choice.startsWith('update:')) {
-          const match = cards.find(card => card.id === choice.slice(7));
-          if (match) { Object.assign(match, fields); counts.updated++; return; }
-        }
-        cards.push({ ...fields, id: this.createId(), known: 0, missed: 0, reviews: [] }); counts.created++;
-      });
-    });
+  importCards(preview: ImportPreview, choices: string[], counts: ImportCounts): Promise<VocabularySnapshot> {
+    // Capture the reviewed decisions before entering the queued save.
+    const plan = structuredClone(preview), decisions = [...choices];
+    return this.update(draft => { Object.assign(counts, applyImportPlan(draft, plan, decisions, this.createId)); });
   }
 
   restore(snapshot: VocabularySnapshot): Promise<VocabularySnapshot> {
