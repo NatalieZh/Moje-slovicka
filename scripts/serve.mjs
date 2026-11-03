@@ -4,6 +4,7 @@ import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url';
 
 const output = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
+const port = Number(process.env.MOJE_SLOVICKA_PORT || 4173);
 await stat(resolve(output, 'index.html'));
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -30,7 +31,7 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end('Not found');
   }
-}).listen(4173, '127.0.0.1', () => {
-  console.log('Moje slovíčka: http://127.0.0.1:4173');
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Moje slovíčka: http://127.0.0.1:${port}`);
   console.log('Keep this address stable: browser storage belongs to its origin.');
 });

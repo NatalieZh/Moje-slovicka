@@ -35,8 +35,21 @@ test('corrupt storage stays untouched and can be downloaded for recovery', async
   const raw = '{"version":2,broken';
   await seed(context, raw);
   await page.goto('/');
-  await expect(page.locator('#storageRecovery')).toBeVisible();
-  await expect(page.locator('.app')).toBeHidden();
+  const dialog=page.getByRole('dialog', { name: 'Не удалось загрузить словарь', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('.app')).toBeVisible();
+  expect(await dialog.evaluate(element=>element.matches(':modal'))).toBe(true);
+  await expect(page.getByRole('button', { name: 'Повторить загрузку', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  for(let i=0;i<5;i++){
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(()=>!!document.activeElement.closest('#storageRecovery'))).toBe(true);
+  }
+  for(let i=0;i<5;i++){
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(()=>!!document.activeElement.closest('#storageRecovery'))).toBe(true);
+  }
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Сохранить исходные данные', exact: true }).click();
@@ -66,6 +79,7 @@ test('storage access denial still shows recovery and retry works', async ({ page
   await page.getByRole('button', { name: 'Повторить загрузку', exact: true }).click();
   await expect(page.locator('#storageRecovery')).toHaveCount(0);
   await expect(page.locator('#total')).toHaveText('1');
+  await expect(page.locator('#langBtn')).toBeFocused();
   expect(await stored(page)).toEqual(vocabulary());
   expect(errors).toEqual([]);
 });
@@ -75,6 +89,7 @@ test('recovery rejects invalid backup before confirmation and restores a valid c
   const dialogs = handleDialogs(page);
   await page.goto('/');
   const input = page.locator('#storageRecovery input[type="file"]');
+  await expect(input).toBeEnabled();
   await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"version":2,"languages":{"cs":{"cards":{}},"en":{"cards":[]}}}') });
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0].type).toBe('alert');

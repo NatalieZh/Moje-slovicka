@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://127.0.0.1:4174',
     channel: 'chrome',
     headless: true,
     trace: 'retain-on-failure'
@@ -17,7 +17,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node scripts/serve.mjs',
-    url: 'http://127.0.0.1:4173',
+    url: 'http://127.0.0.1:4174',
+    env: { MOJE_SLOVICKA_PORT: '4174' },
     reuseExistingServer: false
   }
 });
