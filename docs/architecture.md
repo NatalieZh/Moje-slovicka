@@ -39,15 +39,51 @@ the persisted schema in this phase. Future adapters must preserve card identity.
 
 ## Known baseline risks to resolve in separate issues
 
-- Invalid current storage can be replaced by legacy/sample data during load.
 - Import update blanks optional fields omitted from the file.
 - Matching by lemma can select a different context or book.
-- Some actions show completion even when persistence fails.
-- Restore validation is shallow; import ignores language and unknown version.
+- Import ignores language and unknown version.
 - Books are linked by title although book metadata has IDs.
 - Review counts and history can differ; preserve both without recomputation.
 - Language configuration and sorting are hardcoded; review mode is circular,
   not spaced repetition. Preserve that behavior during decomposition.
+
+## Safe localStorage persistence
+
+The typed adapter validates the existing version-2 snapshot without stripping
+unknown fields or recomputing counters/history. Only an absent key permits the
+prototype's original sample initialization or old-key compatibility path.
+Invalid current data and invalid legacy data are never overwritten automatically.
+
+VocabularySession serializes changes against the last successful snapshot.
+Rejected edits do not change the committed UI data, later writes, or exports.
+Import retains its preview after failure. Editors retain input for retry, and
+review navigation advances only after a successful write. Restore validates
+before confirmation and uses the same commit boundary.
+
+Load errors open a native modal dialog over the existing app, using the current
+modal styles. It offers exact raw-data download, retry and validated backup
+restore. The background is inert, keyboard focus stays in the dialog and Escape
+does not dismiss it while the data is unavailable. After successful loading the
+dialog closes and focus returns to the app. No database or schema change is involved. This phase
+does not implement cross-tab conflict resolution or cloud synchronization.
+
+## Activity feedback
+
+Loading, file reading, import, restore, exports and snapshot writes use a shared
+UI activity boundary. It paints a spinner and operation label before synchronous
+work, temporarily disables controls and rejects repeated operation calls. The
+status lives inside an open native dialog when present. Cleanup runs on success
+and failure, preserving entered form values and restoring control/focus states.
+No fabricated percentages are used. Quick operations retain the activity state
+for at least 500 ms to avoid an imperceptible flash; actual work starts after the
+first paint, and only visual cleanup waits for that minimum. Exports report
+file preparation, not completion of the browser's download.
+
+File references are captured synchronously after selection. Busy captions retain
+the connected file input rather than replacing label contents. Reading and
+validation have separate status labels and rendering opportunities. Backup
+replacement confirmation happens after activity cleanup and before the write
+activity starts, so waiting for consent is never reported as restoration work.
 
 ## Acceptance before broader rollout
 
