@@ -1,0 +1,36 @@
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const output = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
+await stat(resolve(output, 'index.html'));
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.zip': 'application/zip'
+};
+
+createServer(async (request, response) => {
+  try {
+    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const file = resolve(output, '.' + (path === '/' ? '/index.html' : path));
+    const withinOutput = relative(output, file);
+    if (isAbsolute(withinOutput) || withinOutput === '..' || withinOutput.startsWith('..' + sep)) {
+      response.writeHead(403).end('Forbidden');
+      return;
+    }
+    const bytes = await readFile(file);
+    response.writeHead(200, {
+      'Content-Type': types[extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-store'
+    }).end(bytes);
+  } catch {
+    response.writeHead(404).end('Not found');
+  }
+}).listen(4173, '127.0.0.1', () => {
+  console.log('Moje slovíčka: http://127.0.0.1:4173');
+  console.log('Keep this address stable: browser storage belongs to its origin.');
+});
