@@ -23,16 +23,6 @@ export function bindActions(root: HTMLElement | Document, actions: Record<string
   }
 }
 
-export function readImage(file?: File): Promise<string | null> {
-  return new Promise((resolve, reject) => {
-    if (!file) return resolve(null);
-    if (file.size > 350000) return reject(new Error('Максимальный размер иллюстрации 350 КБ'));
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Не удалось прочитать изображение'));
-    reader.readAsDataURL(file);
-  });
-}
 export function download(name: string, value: unknown): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();

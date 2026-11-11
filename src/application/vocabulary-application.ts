@@ -1,7 +1,8 @@
+import { ensureBooks } from '../domain/books.js';
 import type { VocabularySnapshot } from '../domain/snapshot.js';
 import type { VocabularyRepository } from '../ports/vocabulary-repository.js';
 import { VocabularySession } from './vocabulary-session.js';
-import { VocabularyCommands, ensureBooks } from './vocabulary-commands.js';
+import { VocabularyCommands } from './vocabulary-commands.js';
 export interface RecoveryRepository extends VocabularyRepository { readOriginal(): string | null }
 export class VocabularyApplication {
   private current?: VocabularySnapshot;
