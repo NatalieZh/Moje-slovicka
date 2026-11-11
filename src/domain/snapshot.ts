@@ -1,4 +1,6 @@
-export type LearningLanguage = 'cs' | 'en';
+import { copy } from '../locales/index.js';
+import { isLearningLanguage, learningLanguageIds, type LearningLanguage } from './learning-languages.js';
+export type { LearningLanguage } from './learning-languages.js';
 
 export interface ReviewEvent {
   time: string;
@@ -40,7 +42,7 @@ export interface LanguageData {
 export interface VocabularySnapshot {
   version: 2;
   activeLanguage: LearningLanguage;
-  languages: { cs: LanguageData; en: LanguageData; [language: string]: unknown };
+  languages: Record<LearningLanguage, LanguageData> & Record<string, unknown>;
   [field: string]: unknown;
 }
 
@@ -49,7 +51,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function requireValue(condition: unknown, path: string): asserts condition {
-  if (!condition) throw new Error('Некорректные данные: ' + path);
+  if (!condition) throw new Error(copy.invalidData + path);
 }
 
 function nonempty(value: unknown): value is string {
@@ -69,10 +71,10 @@ export function validateCardContent(value: unknown, path: string): asserts value
 // Validate without normalizing, stripping unknown fields or recomputing progress.
 export function validateSnapshot(value: unknown): asserts value is VocabularySnapshot {
   requireValue(record(value), 'snapshot');
-  requireValue(value.version === 2, 'version (ожидается 2)');
-  requireValue(value.activeLanguage === 'cs' || value.activeLanguage === 'en', 'activeLanguage');
+  requireValue(value.version === 2, copy.snapshotVersion);
+  requireValue(isLearningLanguage(value.activeLanguage), 'activeLanguage');
   requireValue(record(value.languages), 'languages');
-  for (const language of ['cs', 'en']) {
+  for (const language of learningLanguageIds) {
     const data = value.languages[language];
     const path = 'languages.' + language;
     requireValue(record(data) && Array.isArray(data.cards), path + '.cards');

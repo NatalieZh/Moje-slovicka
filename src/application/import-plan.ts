@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { normalizeBookTitle } from '../domain/books.js';
 import type { Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { parseCardFile, type CardFile } from './card-files.js';
@@ -28,7 +29,7 @@ function matches(cards: Card[], incoming: CardFields): { candidates: Card[]; exa
 }
 
 export function createImportPreview(file: CardFile, language: LearningLanguage, snapshot: VocabularySnapshot): ImportPreview {
-  if (file.language && file.language !== language) throw new Error('Язык файла не совпадает с выбранным словарём. Выберите нужный словарь и загрузите файл снова.');
+  if (file.language && file.language !== language) throw new Error(copy.fileLanguageMismatch);
   const cards = snapshot.languages[language].cards, seen = new Map<string, number>();
   const rows = file.cards.map((fields, index): ImportRow => {
     const key = identity(fields), repeatOf = seen.get(key);
@@ -63,17 +64,17 @@ export function bulkChoices(preview: ImportPreview, choice: BulkChoice): string[
 /** Validate every decision against the preview before applying one atomic batch. */
 export function applyImportPlan(snapshot: VocabularySnapshot, preview: ImportPreview, choices: readonly string[], createId: () => string): ImportCounts {
   const cards = snapshot.languages[preview.language].cards;
-  if (JSON.stringify(cards) !== preview.sourceSignature) throw new Error('Словарь изменился после предпросмотра. Загрузите файл снова, чтобы проверить совпадения.');
-  if (choices.length !== preview.rows.length) throw new Error('Не для всех карточек выбрано действие');
+  if (JSON.stringify(cards) !== preview.sourceSignature) throw new Error(copy.staleImport);
+  if (choices.length !== preview.rows.length) throw new Error(copy.missingChoices);
   // Revalidate at the application boundary; ignore IDs, counters and review data from files.
   const fields = parseCardFile(preview.rows.map(row => row.fields)).cards;
   const targets = new Set<string>();
   choices.forEach((choice, index) => {
     if (choice === 'add' || choice === 'skip') return;
-    if (!choice.startsWith('update:')) throw new Error(`Карточка ${index + 1}: неизвестное действие`);
+    if (!choice.startsWith('update:')) throw new Error(copy.unknownAction(index + 1));
     const id = choice.slice(7), row = preview.rows[index];
-    if (!row.candidates.some(card => card.id === id) || !cards.some(card => card.id === id)) throw new Error(`Карточка ${index + 1}: выбранное совпадение больше недоступно. Загрузите файл снова.`);
-    if (targets.has(id)) throw new Error('Несколько строк обновляют одну карточку. Оставьте одно обновление, остальные пропустите или создайте как новые.');
+    if (!row.candidates.some(card => card.id === id) || !cards.some(card => card.id === id)) throw new Error(copy.staleMatch(index + 1));
+    if (targets.has(id)) throw new Error(copy.duplicateUpdate);
     targets.add(id);
   });
   const counts: ImportCounts = { created: 0, updated: 0, skipped: 0 };

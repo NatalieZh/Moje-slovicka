@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { imageStatus } from '../domain/media.js';
 import { escapeHtml } from './dom.js';
 
@@ -8,10 +9,10 @@ export function renderBookCover(cover: string | undefined, title: string, small 
   if (status === 'supported') {
     return small
       ? `<img class="book-cover-small" src="${escapeHtml(cover)}" alt="">`
-      : `<img src="${escapeHtml(cover)}" alt="Обложка ${escapeHtml(title)}">`;
+      : `<img src="${escapeHtml(cover)}" alt="${escapeHtml(copy.coverAlt(title))}">`;
   }
   if (status === 'unsupported') {
-    return '<span role="img" aria-label="Неподдерживаемая обложка" title="Неподдерживаемая обложка">!</span>';
+    return `<span role="img" aria-label="${escapeHtml(copy.unsupportedCover)}" title="${escapeHtml(copy.unsupportedCover)}">!</span>`;
   }
   return bookPlaceholder();
 }

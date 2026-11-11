@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 const coverTypes = ['image/png', 'image/jpeg', 'image/webp'];
 const types = { cover: coverTypes, card: [...coverTypes, 'image/svg+xml'] };
 
@@ -17,7 +18,7 @@ export function imageStatus(value: string | undefined, use: ImageUse): 'empty' |
 
 export function validateImageUpload(file: { type: string; size: number }, use: ImageUse): void {
   if (!types[use].includes(file.type.toLowerCase())) {
-    throw new Error(use === 'cover' ? 'Допустимы только PNG, JPG и WebP' : 'Допустимы только PNG, JPG, WebP и SVG');
+    throw new Error(use === 'cover' ? copy.coverFormats : copy.cardImageFormats);
   }
-  if (file.size > maxImageBytes) throw new Error('Максимальный размер иллюстрации 350 КБ');
+  if (file.size > maxImageBytes) throw new Error(copy.imageTooLarge);
 }

@@ -1,8 +1,9 @@
+import { learningLanguages } from '../../domain/learning-languages.js';
+import { copy } from '../../locales/index.js';
 import { parseCardFile } from '../../application/card-files.js';
 import { createImportPreview, defaultChoice, bulkChoices, type BulkChoice, type ImportPreview, type ImportCounts } from '../../application/import-plan.js';
 import type { UiContext } from '../context.js';
 import { element, field, escapeHtml } from '../dom.js';
-const languageName = { cs: 'Čeština', en: 'English' };
 
 export class AddScreen {
   private preview?: ImportPreview;
@@ -11,7 +12,7 @@ export class AddScreen {
   async load(file: File, report: (message: string) => Promise<void>): Promise<void> {
     const snapshot = this.ui.snapshot(), language = snapshot.activeLanguage;
     this.cancel();
-    const text = await file.text(); await report('Проверяем карточки…');
+    const text = await file.text(); await report(copy.checkingCards);
     this.preview = createImportPreview(parseCardFile(JSON.parse(text)), language, snapshot);
     this.renderPreview();
   }
@@ -23,24 +24,24 @@ export class AddScreen {
     if (!notice || !this.preview) return;
     const mismatch = this.ui.snapshot().activeLanguage !== this.preview.language;
     notice.classList.toggle('hidden', !mismatch);
-    notice.textContent = mismatch ? `Этот предпросмотр относится к словарю ${languageName[this.preview.language]}. Для импорта вернитесь к нему или загрузите файл в текущий словарь.` : '';
+    notice.textContent = mismatch ? copy.previewLanguageMismatch(learningLanguages[this.preview.language].name) : '';
   }
 
   private renderPreview(): void {
     const preview = this.preview;
     if (!preview?.rows.length) { element('importPreview').innerHTML = ''; return; }
     const count = preview.rows.filter(row => row.candidates.length).length;
-    element('importPreview').innerHTML = '<div class="panel"><h3>Предпросмотр импорта (' + preview.rows.length + ')</h3>' +
-      `<p class="notice">Словарь: ${languageName[preview.language]}. Отсутствующие поля сохранят прежние значения; пустая строка очистит поле.</p><p id="importTargetWarning" class="warning hidden" aria-live="polite"></p>` +
-      '<p class="notice">Массовое обновление выбирает однозначные совпадения. Проверьте выбранные карточки перед подтверждением. Если вариантов несколько, выберите нужный вручную. Повторы внутри файла по умолчанию пропускаются.</p><div class="field"><label for="bulkChoice">Применить действие ко всем</label><div class="flex"><select id="bulkChoice" style="flex:1;min-width:170px"><option value="update">Обновить совпадения, новые добавить</option><option value="add">Все создать как новые</option><option value="skip">Все пропустить</option></select><button class="secondary" data-click="applyBulkImport">Применить ко всем</button></div></div><p id="importBulkResult" class="notice" aria-live="polite"></p><p class="notice">Найдено совпадений: ' + count + '</p>' +
+    element('importPreview').innerHTML = `<div class="panel"><h3>${copy.previewTitle(preview.rows.length)}</h3>` +
+      `<p class="notice">${copy.previewDictionary(learningLanguages[preview.language].name)}</p><p id="importTargetWarning" class="warning hidden" aria-live="polite"></p>` +
+      `<p class="notice">${copy.importBulkHint}</p><div class="field"><label for="bulkChoice">${copy.importBulkLabel}</label><div class="flex"><select id="bulkChoice" style="flex:1;min-width:170px"><option value="update">${copy.importBulkUpdate}</option><option value="add">${copy.importBulkAdd}</option><option value="skip">${copy.importBulkSkip}</option></select><button class="secondary" data-click="applyBulkImport">${copy.importBulkApply}</button></div></div><p id="importBulkResult" class="notice" aria-live="polite"></p><p class="notice">${copy.importMatches(count)}</p>` +
       preview.rows.map((row, index) => {
         const card = row.fields, choice = defaultChoice(row);
         const warnings: string[] = [];
-        if (row.repeatOf !== undefined) warnings.push(`Повтор внутри файла: строка ${row.repeatOf + 1}. Пропустите или явно выберите действие.`);
-        if (row.candidates.length) warnings.push(row.exactId ? 'Карточка уже существует. Прогресс при обновлении сохранится.' : 'Есть похожие карточки.');
-        const options = row.candidates.map((candidate, candidateIndex) => `<option value="update:${escapeHtml(candidate.id)}">Обновить карточку${row.candidates.length > 1 ? ` №${candidateIndex + 1}` : ''}</option>`).join('');
-        return `<div class="word import-entry ${index === preview.rows.length - 1 ? 'import-entry-last' : ''}" style="display:block"><strong>${escapeHtml(card.word)}</strong> <span class="count">${escapeHtml(card.translation)}</span><div class="count">${escapeHtml(card.context)}</div><div class="count">${escapeHtml(card.book === undefined ? 'Книга не указана — при обновлении сохранится' : card.book || 'Без книги')}</div>${warnings.map(text => `<div class="warning">${text}</div>`).join('') || '<div class="count">Новая карточка</div>'}<div class="field"><label for="import-choice-${index}">Действие</label><select id="import-choice-${index}" class="import-choice" data-change="importChoice" data-choice="${index}"><option value="skip" ${choice === 'skip' ? 'selected' : ''}>Пропустить</option>${options}<option value="add" ${choice === 'add' ? 'selected' : ''}>Создать новую карточку</option></select><div id="import-match-${index}" class="count import-match" aria-live="polite"></div></div></div>`;
-      }).join('') + '<div class="flex"><button class="btn" data-click="commitImport">Подтвердить импорт</button><button class="secondary" data-click="cancelImport">Отмена</button></div></div>';
+        if (row.repeatOf !== undefined) warnings.push(copy.importRepeat(row.repeatOf + 1));
+        if (row.candidates.length) warnings.push(row.exactId ? copy.importExactMatch : copy.importSimilarMatch);
+        const options = row.candidates.map((candidate, candidateIndex) => `<option value="update:${escapeHtml(candidate.id)}">${row.candidates.length > 1 ? copy.importUpdateNumbered(candidateIndex + 1) : copy.importUpdate}</option>`).join('');
+        return `<div class="word import-entry ${index === preview.rows.length - 1 ? 'import-entry-last' : ''}" style="display:block"><strong>${escapeHtml(card.word)}</strong> <span class="count">${escapeHtml(card.translation)}</span><div class="count">${escapeHtml(card.context)}</div><div class="count">${escapeHtml(card.book === undefined ? copy.importBookOmitted : card.book || copy.noBook)}</div>${warnings.map(text => `<div class="warning">${text}</div>`).join('') || `<div class="count">${copy.createCard}</div>`}<div class="field"><label for="import-choice-${index}">${copy.importAction}</label><select id="import-choice-${index}" class="import-choice" data-change="importChoice" data-choice="${index}"><option value="skip" ${choice === 'skip' ? 'selected' : ''}>${copy.importSkip}</option>${options}<option value="add" ${choice === 'add' ? 'selected' : ''}>${copy.importAdd}</option></select><div id="import-match-${index}" class="count import-match" aria-live="polite"></div></div></div>`;
+      }).join('') + `<div class="flex"><button class="btn" data-click="commitImport">${copy.importConfirm}</button><button class="secondary" data-click="cancelImport">${copy.cancel}</button></div></div>`;
     preview.rows.forEach((_, index) => this.showChoice(index));
     this.updateTargetNotice();
   }
@@ -54,7 +55,7 @@ export class AddScreen {
     if (!row || !select || !summary) return;
     const updating = select.value.startsWith('update:');
     const candidate = updating ? row.candidates.find(card => card.id === select.value.slice(7)) : row.candidates.length === 1 ? row.candidates[0] : undefined;
-    summary.innerHTML = candidate ? `<div class="import-match-title">${updating ? 'Будет обновлена карточка' : 'Похожая карточка в словаре'}</div><div>${escapeHtml(candidate.word)} · ${escapeHtml(candidate.book || 'Без книги')}</div><div>${escapeHtml(candidate.context)}</div>` : '';
+    summary.innerHTML = candidate ? `<div class="import-match-title">${updating ? copy.importSelectedTarget : copy.importSimilarTarget}</div><div>${escapeHtml(candidate.word)} · ${escapeHtml(candidate.book || copy.noBook)}</div><div>${escapeHtml(candidate.context)}</div>` : '';
   }
 
   applyBulk(): void {
@@ -68,20 +69,20 @@ export class AddScreen {
     const updated = choices.filter(value => value.startsWith('update:')).length;
     const added = choices.filter(value => value === 'add').length;
     const skipped = choices.filter(value => value === 'skip').length;
-    element('importBulkResult').textContent = `Выбрано: обновить ${updated} · добавить ${added} · пропустить ${skipped}.` +
-      (choice === 'update' && skipped ? ' Проверьте пропущенные строки: для похожих вариантов и повторов может потребоваться ручной выбор.' : '');
+    element('importBulkResult').textContent = copy.importBulkResult(updated, added, skipped) +
+      (choice === 'update' && skipped ? copy.importBulkSkipped : '');
   }
 
   async commit(): Promise<void> {
     const preview = this.preview;
     if (!preview) return;
     if (this.ui.snapshot().activeLanguage !== preview.language) {
-      alert(`Предпросмотр относится к словарю ${languageName[preview.language]}. Вернитесь к нему перед импортом.`); return;
+      alert(copy.importSwitchBack(learningLanguages[preview.language].name)); return;
     }
     const choices = preview.rows.map((_, index) => document.querySelector<HTMLSelectElement>(`[data-choice="${index}"]`)?.value || 'skip');
     const counts: ImportCounts = { created: 0, updated: 0, skipped: 0 };
     if (!await this.ui.commit(() => this.ui.commands().importCards(preview, choices, counts))) return;
     this.preview = undefined;
-    element('importPreview').innerHTML = `<div class="panel"><strong>Импорт завершён</strong><p>Добавлено: ${counts.created} · Обновлено: ${counts.updated} · Пропущено: ${counts.skipped}</p></div>`;
+    element('importPreview').innerHTML = `<div class="panel"><strong>${copy.importDone}</strong><p>${copy.importResult(counts.created, counts.updated, counts.skipped)}</p></div>`;
   }
 }

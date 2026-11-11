@@ -1,3 +1,5 @@
+import { copy } from '../locales/index.js';
+import { defaultLearningLanguage } from '../domain/learning-languages.js';
 import { validateCardContent, validateSnapshot, type Card, type VocabularySnapshot } from '../domain/snapshot.js';
 import type { VocabularyRepository } from '../ports/vocabulary-repository.js';
 
@@ -25,12 +27,12 @@ export class LocalStorageRepository implements VocabularyRepository {
 
     const previous = this.storage.getItem(LEGACY_KEY);
     const cards: unknown = previous === null ? this.samples : JSON.parse(previous);
-    if (!Array.isArray(cards)) throw new Error('Некорректный старый словарь: ожидается массив карточек');
+    if (!Array.isArray(cards)) throw new Error(copy.invalidLegacy);
     const snapshot: VocabularySnapshot = {
       version: 2,
-      activeLanguage: 'cs',
+      activeLanguage: defaultLearningLanguage,
       languages: {
-        cs: {
+        [defaultLearningLanguage]: {
           cards: cards.map((card, index) => {
             validateCardContent(card, `cards[${index}]`);
             return {

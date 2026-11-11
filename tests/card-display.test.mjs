@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import test from 'node:test';
-import { dictionaryBase, dictionaryHead, dictionarySubline, isNoun } from '../dist/js/domain/card-display.js';
+import { dictionaryBase, dictionaryHead, isNoun } from '../dist/js/domain/card-display.js';
+
+import { dictionarySubline } from '../dist/js/ui/screens/dictionary.js';
 
 // Compare extracted rules with the immutable prototype, rather than duplicating them.
 const html = await readFile(new URL('../moje_slovicka_v04_18.html', import.meta.url), 'utf8');
@@ -25,7 +27,7 @@ const cards = [
 for (const card of cards) {
   test(`display matches v0.4.18: ${card.word || 'empty'}`, () => {
     for (const [name, extracted] of Object.entries({ isNoun, dictionaryBase, dictionaryHead, dictionarySubline })) {
-      assert.equal(extracted(card), baseline[name](card), name);
+      assert.equal(extracted(card, 'cs'), baseline[name](card), name);
     }
   });
 }

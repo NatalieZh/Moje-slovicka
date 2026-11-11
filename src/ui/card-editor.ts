@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { imageAccept, imageStatus } from '../domain/media.js';
 import { readImage } from './image-upload.js';
 import type { CardFields } from '../application/vocabulary-commands.js';
@@ -18,11 +19,11 @@ export class CardEditor {
   open(id: string): void {
     const snapshot = this.ui.snapshot(), card = snapshot.languages[snapshot.activeLanguage].cards.find(card => card.id === id);
     if (!card) return;
-    element('modalTitle').textContent = 'Редактировать карточку'; field('editId').value = id;
+    element('modalTitle').textContent = copy.editCard; field('editId').value = id;
     this.fill(card); element('deleteBtn').classList.remove('hidden'); element('modalBg').classList.add('open');
   }
   create(): void {
-    this.fill({}); field('editId').value = ''; element('modalTitle').textContent = 'Новая карточка';
+    this.fill({}); field('editId').value = ''; element('modalTitle').textContent = copy.createCard;
     element('deleteBtn').classList.add('hidden'); element('modalBg').classList.add('open');
   }
   close(): void { element('modalBg').classList.remove('open'); }
@@ -40,7 +41,7 @@ export class CardEditor {
   async delete(): Promise<void> {
     const snapshot = this.ui.snapshot(), language = snapshot.activeLanguage, id = field('editId').value;
     const card = snapshot.languages[language].cards.find(card => card.id === id);
-    if (!card || !confirm(`Удалить карточку «${card.word}» и её историю повторений?`)) return;
+    if (!card || !confirm(copy.confirmCardDelete(card.word))) return;
     if (await this.ui.commit(() => this.ui.commands().deleteCard(language, id))) this.close();
   }
 }

@@ -41,8 +41,7 @@ the persisted schema in this phase. Future adapters must preserve card identity.
 
 - Books are linked by title although book metadata has IDs.
 - Review counts and history can differ; preserve both without recomputation.
-- Language configuration and sorting are hardcoded; review mode is circular,
-  not spaced repetition. Preserve that behavior during decomposition.
+- Review mode is circular. Preserve that behavior during decomposition.
 
 ## Safe localStorage persistence
 
@@ -169,3 +168,16 @@ The media policy defines accepted upload types and the 350,000-byte limit.
 Unsupported saved values are flagged in the UI and survive ordinary edits.
 Illustration generation and image search are separate from upload. Attaching
 an image requires an explicit file selection or entering an image URL.
+
+
+## Interface and dictionary languages (issue #6)
+
+`src/locales/index.ts` selects the Russian interface resources. The build fills
+the placeholders in `index.html` from the page resource. Screens use the same
+locale for messages that depend on application state.
+
+`src/domain/learning-languages.ts` defines each dictionary's label, collation,
+and noun rules. Switching dictionaries selects the corresponding collection
+and display rules. The version-2 snapshot stores the active dictionary and
+the existing Czech and English collections. Extending dictionary support
+requires a language configuration and compatible snapshot initialization.
