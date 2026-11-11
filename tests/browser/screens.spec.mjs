@@ -98,3 +98,87 @@ test('create, rename, review, export and delete preserve the existing dictionary
   await page.reload(); await expect(page.locator('#total')).toHaveText('1');
   data = await stored(page); expect(data.languages.cs.cards).toEqual([{ ...snapshot.languages.cs.cards[0], book: 'Новое название' }]);
 });
+
+
+test('legacy book links and unsupported media survive ordinary edits', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const card = snapshot.languages.cs.cards[0];
+  const book = snapshot.languages.cs.books[0];
+  card.book = '  ' + book.title + '  ';
+  card.image = ' http://example.test/legacy.gif ';
+  book.cover = 'data:image/gif;base64,R0lGODlh';
+  book.catalogue = 'legacy metadata';
+  await seed(context, snapshot);
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: 'Неподдерживаемая обложка' })).toBeVisible();
+  await page.getByRole('button', { name: 'Открыть слова из книги: ' + book.title, exact: true }).click();
+  await expect(page.locator('#wordList strong')).toHaveText('ten kotec');
+  await page.locator('[data-edit=card-1]').click();
+  await expect(page.locator('#storedImageNotice')).toBeVisible();
+  await page.locator('#eNote').fill('Updated note');
+  await page.locator('#editForm button[type=submit]').click();
+  await expect(page.locator('#modalBg')).not.toHaveClass(/open/);
+  expect((await stored(page)).languages.cs.cards[0].image).toBe(card.image);
+  await page.locator('[data-p=study]').click();
+  await page.locator('#studyFace').click();
+  await expect(page.locator('#studyFace')).toContainText('неподдерживаемый формат');
+  await expect(page.locator('#studyFace img')).toHaveCount(0);
+  await page.locator('[data-p=home]').click();
+  await page.getByRole('button', { name: /Управление книгами/ }).click();
+  await page.locator('[data-book-edit="0"]').click();
+  await expect(page.locator('#bookCoverPreview')).toContainText('неподдерживаемый формат');
+  await page.locator('#bookName').fill('Renamed book');
+  await page.locator('#bookEditForm button[type=submit]').click();
+  await expect(page.locator('#bookEditorList')).toContainText('Renamed book');
+  const data = (await stored(page)).languages.cs;
+  expect(data.books).toEqual([{ ...book, title: 'Renamed book' }]);
+  expect(data.cards).toEqual([{ ...card, book: 'Renamed book', note: 'Updated note' }]);
+});
+
+test('card and cover uploads accept raster images and SVG is reserved for cards', async ({ page, context }) => {
+  await seed(context);
+  await page.goto('/');
+  for (const mimeType of ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']) {
+    const svg = mimeType === 'image/svg+xml';
+    const dataUrl = svg ? '' : await page.evaluate(type => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 2;
+      canvas.getContext('2d').fillRect(0, 0, 2, 2);
+      return canvas.toDataURL(type);
+    }, mimeType);
+    const file = {
+      name: svg ? 'image.svg' : 'image.' + mimeType.split('/')[1],
+      mimeType,
+      buffer: svg ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2"/></svg>') : Buffer.from(dataUrl.split(',')[1], 'base64')
+    };
+    await page.locator('[data-p=library]').click();
+    await page.locator('[data-edit=card-1]').click();
+    await page.locator('#imageUpload').setInputFiles(file);
+    await page.locator('#editForm button[type=submit]').click();
+    await expect(page.locator('#modalBg')).not.toHaveClass(/open/);
+    await page.locator('[data-p=study]').click();
+    await page.locator('#studyFace').click();
+    const image = page.locator('#studyFace img');
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(2);
+    expect((await stored(page)).languages.cs.cards[0].image).toContain('data:' + mimeType + ';base64,');
+    await page.locator('[data-p=home]').click();
+    await page.getByRole('button', { name: /Управление книгами/ }).click();
+    await page.locator('[data-book-edit="0"]').click();
+    await page.locator('#bookCoverFile').setInputFiles(file);
+    if (svg) {
+      const dialog = page.waitForEvent('dialog').then(async alert => {
+        expect(alert.message()).toContain('PNG, JPG и WebP');
+        await alert.accept();
+      });
+      await page.locator('#bookEditForm button[type=submit]').click();
+      await dialog;
+      expect((await stored(page)).languages.cs.books[0].cover).toContain('data:image/webp;base64,');
+    } else {
+      await page.locator('#bookEditForm button[type=submit]').click();
+      await expect(page.locator('#bookEditorList img')).toHaveAttribute('src', dataUrl);
+      expect((await stored(page)).languages.cs.books[0].cover).toBe(dataUrl);
+    }
+    await page.locator('#bookModalBg .smallbtn').click();
+  }
+});

@@ -1,21 +1,9 @@
+import { ensureBooks, saveBook, type BookFields } from '../domain/books.js';
 import type { Book, Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { VocabularySession } from './vocabulary-session.js';
 import { applyImportPlan, type ImportPreview, type ImportCounts } from './import-plan.js';
 
 export type CardFields = Pick<Card, 'word' | 'translation' | 'context' | 'lemma' | 'gender' | 'partOfSpeech' | 'book' | 'note' | 'image'>;
-export interface BookFields { old: string; title: string; author: string; cover: string | null }
-
-
-export function ensureBooks(snapshot: VocabularySnapshot, createId: () => string): void {
-  for (const language of ['cs', 'en'] as const) {
-    const data = snapshot.languages[language];
-    const books = data.books ??= [];
-    for (const card of data.cards) {
-      const title = (card.book || '').trim();
-      if (title && !books.some(book => book.title === title)) books.push({ id: createId(), title, author: '', cover: '' });
-    }
-  }
-}
 
 /** All mutations share the session's atomic persistence boundary. */
 export class VocabularyCommands {
@@ -39,20 +27,7 @@ export class VocabularyCommands {
   }
 
   saveBook(language: LearningLanguage, fields: BookFields): Promise<VocabularySnapshot> {
-    return this.update(draft => {
-      const books = draft.languages[language].books ??= [];
-      const { old, title, author, cover } = fields;
-      if (books.some(book => book.title.toLowerCase() === title.toLowerCase() && book.title !== old)) {
-        throw new Error('Книга с таким названием уже существует');
-      }
-      const existing = old ? books.find(book => book.title === old) : undefined;
-      if (!existing) books.push({ id: this.createId(), title, author, cover: cover || '' });
-      else {
-        existing.title = title; existing.author = author;
-        if (cover) existing.cover = cover;
-        if (old !== title) draft.languages[language].cards.forEach(card => { if (card.book === old) card.book = title; });
-      }
-    });
+    return this.update(draft => saveBook(draft.languages[language], fields, this.createId));
   }
 
   removeCover(language: LearningLanguage, id: Book['id']): Promise<VocabularySnapshot> {

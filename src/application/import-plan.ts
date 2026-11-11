@@ -1,3 +1,4 @@
+import { normalizeBookTitle } from '../domain/books.js';
 import type { Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { parseCardFile, type CardFile } from './card-files.js';
 import type { CardFields } from './vocabulary-commands.js';
@@ -16,11 +17,11 @@ export interface ImportPreview {
 export interface ImportCounts { created: number; updated: number; skipped: number }
 export type BulkChoice = 'update' | 'add' | 'skip';
 const normalize = (value?: string): string => (value || '').trim().toLocaleLowerCase();
-const identity = (card: CardFields): string => JSON.stringify([normalize(card.word), normalize(card.context), normalize(card.book)]);
+const identity = (card: CardFields): string => JSON.stringify([normalize(card.word), normalize(card.context), normalizeBookTitle(card.book)]);
 
 function matches(cards: Card[], incoming: CardFields): { candidates: Card[]; exactId?: string } {
   const exact = cards.filter(card => normalize(card.word) === normalize(incoming.word) && normalize(card.context) === normalize(incoming.context) &&
-    (incoming.book === undefined || normalize(card.book) === normalize(incoming.book)));
+    (incoming.book === undefined || normalizeBookTitle(card.book) === normalizeBookTitle(incoming.book)));
   const related = cards.filter(card => !exact.includes(card) && (normalize(card.word) === normalize(incoming.word) ||
     normalize(card.lemma || card.word) === normalize(incoming.lemma || incoming.word)));
   return { candidates: [...exact, ...related], ...(exact.length === 1 ? { exactId: exact[0].id } : {}) };
@@ -49,7 +50,7 @@ export function bulkChoices(preview: ImportPreview, choice: BulkChoice): string[
   return preview.rows.map(row => {
     if (choice !== 'update') return choice;
     if (row.repeatOf !== undefined) return 'skip';
-    const eligible = row.candidates.filter(card => row.fields.book === undefined || normalize(card.book) === normalize(row.fields.book));
+    const eligible = row.candidates.filter(card => row.fields.book === undefined || normalizeBookTitle(card.book) === normalizeBookTitle(row.fields.book));
     const id = row.exactId || (eligible.length === 1 ? eligible[0].id : undefined);
     if (id) {
       if (targets.has(id)) return 'skip';

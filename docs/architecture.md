@@ -113,7 +113,7 @@ There is no window function bridge or executable inline event attribute in the
 live application. Theme persistence is behind a separate preference adapter.
 
 Import matching and omitted-field handling are now separated as described in
-issue #4 below. Book title links and media policy remain compatible pending #5.
+issue #4 below.
 No database, storage schema or data migration is introduced.
 
 Validation includes strict compilation, command-level identity/history and
@@ -157,3 +157,15 @@ existing IDs, counters, reviews and unknown stored fields remain untouched.
 The full batch is published only after persistence succeeds. A failed write
 leaves the original data and preview reusable. No storage schema change or
 migration is involved.
+
+
+## Book links and media (issue #5)
+
+Book links use the existing card title field. An exact title takes precedence,
+with a unique whitespace-trimmed match for legacy references. Renames update
+the linked cards and retain the book record and card history.
+
+The media policy defines accepted upload types and the 350,000-byte limit.
+Unsupported saved values are flagged in the UI and survive ordinary edits.
+Illustration generation and image search are separate from upload. Attaching
+an image requires an explicit file selection or entering an image URL.
