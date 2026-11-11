@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { validateImageUpload, type ImageUse } from '../domain/media.js';
 
 export async function readImage(file: File | undefined, use: ImageUse): Promise<string | null> {
@@ -6,8 +7,8 @@ export async function readImage(file: File | undefined, use: ImageUse): Promise<
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Не удалось прочитать изображение'));
-    reader.onabort = () => reject(new Error('Чтение изображения прервано'));
+    reader.onerror = () => reject(new Error(copy.imageReadFailed));
+    reader.onabort = () => reject(new Error(copy.imageReadAborted));
     reader.readAsDataURL(file);
   });
 }

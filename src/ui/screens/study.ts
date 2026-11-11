@@ -1,3 +1,4 @@
+import { copy } from '../../locales/index.js';
 import { imageStatus } from '../../domain/media.js';
 import type { UiContext } from '../context.js';
 import { element, escapeHtml } from '../dom.js';
@@ -18,13 +19,13 @@ export class StudyScreen {
   }
   render(): void {
     const cards = this.cards();
-    element('studyLabel').textContent = cards.length ? `Карточка ${(this.index % cards.length) + 1} из ${cards.length}` : 'Пока нет слов для повторения';
+    element('studyLabel').textContent = cards.length ? copy.studyPosition((this.index % cards.length) + 1, cards.length) : copy.noStudyCards;
     element('studyArea').classList.toggle('hidden', !cards.length); if (!cards.length) return;
     const card = cards[this.index % cards.length], image = card.image || '';
     const status = imageStatus(image, 'card');
-    const illustration = status === 'supported' ? `<img class="illustration" src="${escapeHtml(image)}" alt="Иллюстрация к слову">`
-      : status === 'unsupported' ? '<div class="notice">Сохранённая иллюстрация имеет неподдерживаемый формат.</div>' : '';
-    element('studyFace').innerHTML = this.flipped ? `<div class="eyebrow">Значение</div>${illustration}<h2>${escapeHtml(card.translation)}</h2><div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div><small class="muted">Нажатие возвращает к слову</small>` : `<div class="eyebrow">Значение слова</div><h2>${escapeHtml(card.word)}</h2><blockquote>${escapeHtml(card.context)}</blockquote><small class="muted">Нажатие показывает перевод</small>`;
+    const illustration = status === 'supported' ? `<img class="illustration" src="${escapeHtml(image)}" alt="${copy.studyIllustration}">`
+      : status === 'unsupported' ? `<div class="notice">${copy.unsupportedImage}</div>` : '';
+    element('studyFace').innerHTML = this.flipped ? `<div class="eyebrow">${copy.studyMeaning}</div>${illustration}<h2>${escapeHtml(card.translation)}</h2><div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div><small class="muted">${copy.studyFlipWord}</small>` : `<div class="eyebrow">${copy.studyWordMeaning}</div><h2>${escapeHtml(card.word)}</h2><blockquote>${escapeHtml(card.context)}</blockquote><small class="muted">${copy.studyFlipTranslation}</small>`;
     element('studyFace').querySelector('img')?.addEventListener('error', event => (event.currentTarget as HTMLImageElement).remove());
   }
 }

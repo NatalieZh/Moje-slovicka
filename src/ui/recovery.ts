@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { escapeHtml, errorMessage } from './dom.js';
 import { runWithActivity } from './activity.js';
 export function showRecovery(message: string, readOriginal: () => string | null, retryLoad: (source: HTMLElement) => unknown, restore: (input: HTMLInputElement) => unknown): void {
@@ -5,18 +6,18 @@ export function showRecovery(message: string, readOriginal: () => string | null,
   const panel = document.createElement('dialog'); panel.id = 'storageRecovery'; panel.className = 'modal recovery-dialog';
   panel.setAttribute('aria-labelledby', 'storageRecoveryTitle'); panel.setAttribute('aria-describedby', 'storageRecoveryDescription');
   panel.setAttribute('aria-modal', 'true'); panel.addEventListener('cancel', event => event.preventDefault());
-  panel.innerHTML = '<h2 id="storageRecoveryTitle">Не удалось загрузить словарь</h2><p id="storageRecoveryDescription">Сохранённые данные не заменены. Можно сохранить исходное содержимое в файл, повторить загрузку или восстановить проверенную резервную копию.</p><p class="notice">' + escapeHtml(message) + '</p>';
-  const raw = document.createElement('button'); raw.className = 'secondary'; raw.textContent = 'Сохранить исходные данные';
-  raw.addEventListener('click', () => runWithActivity('Готовим исходные данные…', () => {
+  panel.innerHTML = `<h2 id="storageRecoveryTitle">${copy.recoveryTitle}</h2><p id="storageRecoveryDescription">${copy.recoveryDescription}</p><p class="notice">${escapeHtml(message)}</p>`;
+  const raw = document.createElement('button'); raw.className = 'secondary'; raw.textContent = copy.recoveryDownload;
+  raw.addEventListener('click', () => runWithActivity(copy.preparingRawData, () => {
     try {
-      const value = readOriginal(); if (value === null) { alert('Сохранённых данных нет'); return; }
+      const value = readOriginal(); if (value === null) { alert(copy.noSavedData); return; }
       const url = URL.createObjectURL(new Blob([value], { type: 'text/plain;charset=utf-8' }));
       const link = document.createElement('a'); link.href = url; link.download = 'moje-slovicka-recovery.txt'; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (error) { alert('Не удалось прочитать данные: ' + errorMessage(error)); }
+    } catch (error) { alert(copy.readFailed + errorMessage(error)); }
   }, raw));
-  const retry = document.createElement('button'); retry.className = 'secondary'; retry.textContent = 'Повторить загрузку'; retry.addEventListener('click', () => retryLoad(retry));
-  const label = document.createElement('label'); label.className = 'file'; label.textContent = 'Восстановить резервную копию ';
+  const retry = document.createElement('button'); retry.className = 'secondary'; retry.textContent = copy.retryLoad; retry.addEventListener('click', () => retryLoad(retry));
+  const label = document.createElement('label'); label.className = 'file'; label.textContent = copy.restoreBackup + ' ';
   label.tabIndex = 0; label.setAttribute('role', 'button');
   const input = document.createElement('input'); input.type = 'file'; input.accept = '.json,application/json';
   input.addEventListener('change', () => restore(input)); label.append(input);

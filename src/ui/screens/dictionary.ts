@@ -1,20 +1,46 @@
 import { cardBookTitle } from '../../domain/books.js';
-import { dictionaryBase, dictionaryHead, dictionarySubline } from '../../domain/card-display.js';
+import { dictionaryBase, dictionaryDetail, dictionaryHead, type DisplayCard } from '../../domain/card-display.js';
+import { dictionaryCollator, learningLanguages, type LearningLanguage } from '../../domain/learning-languages.js';
+import { copy } from '../../locales/index.js';
 import type { UiContext } from '../context.js';
 import { element, field, escapeHtml } from '../dom.js';
-const czechSort = new Intl.Collator('cs', { sensitivity: 'base', numeric: true });
+
+export function dictionarySubline(card: DisplayCard, language: LearningLanguage): string {
+  const detail = dictionaryDetail(card, language);
+  if (!detail) return '';
+  const label = detail.kind === 'source' ? copy.sourceForm : copy.lemmaForm;
+  return label + detail.value;
+}
+
 export class DictionaryScreen {
   constructor(private readonly ui: UiContext) {}
+
   render(): void {
-    const snapshot = this.ui.snapshot(), query = field('search').value.toLocaleLowerCase('cs'), book = field('bookFilter').value;
+    const { activeLanguage, languages } = this.ui.snapshot();
+    const { locale } = learningLanguages[activeLanguage];
+    const collator = dictionaryCollator(activeLanguage);
+    const query = field('search').value.toLocaleLowerCase(locale);
+    const book = field('bookFilter').value;
     const descending = field('sortOrder').value === 'desc';
-    const data = snapshot.languages[snapshot.activeLanguage];
-    const cards = data.cards.filter(card => (!book || cardBookTitle(card, data.books ?? []) === book) &&
-      [card.word, card.lemma, card.translation, card.book, dictionaryHead(card)].join(' ').toLocaleLowerCase('cs').includes(query));
-    cards.sort((a, b) => {
-      const order = czechSort.compare(dictionaryBase(a), dictionaryBase(b));
-      return (descending ? -order : order) || czechSort.compare(a.word || '', b.word || '');
+    const data = languages[activeLanguage];
+    const cards = data.cards.map(card => ({
+      card,
+      bookTitle: cardBookTitle(card, data.books ?? []) || copy.noBook,
+      head: dictionaryHead(card, activeLanguage),
+      base: dictionaryBase(card, activeLanguage)
+    })).filter(({ card, bookTitle, head }) => {
+      if (book && bookTitle !== book) return false;
+      const searchable = [card.word, card.lemma, card.translation, card.book, head].join(' ');
+      return searchable.toLocaleLowerCase(locale).includes(query);
     });
-    element('wordList').innerHTML = cards.map(card => `<div class="word"><div><strong>${escapeHtml(dictionaryHead(card))}</strong>${dictionarySubline(card) ? `<div class="count">${escapeHtml(dictionarySubline(card))}</div>` : ''}<div class="muted">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(cardBookTitle(card, data.books ?? []))}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">Изменить</button></div>`).join('') || '<p class="muted">Карточек пока нет.</p>';
+    cards.sort((a, b) => {
+      const order = collator.compare(a.base, b.base);
+      return (descending ? -order : order) || collator.compare(a.card.word || '', b.card.word || '');
+    });
+    element('wordList').innerHTML = cards.map(({ card, bookTitle, head }) => {
+      const subline = dictionarySubline(card, activeLanguage);
+      const detail = subline ? `<div class="count">${escapeHtml(subline)}</div>` : '';
+      return `<div class="word"><div><strong>${escapeHtml(head)}</strong>${detail}<div class="muted">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(bookTitle)}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">${copy.edit}</button></div>`;
+    }).join('') || `<p class="muted">${copy.noCards}</p>`;
   }
 }

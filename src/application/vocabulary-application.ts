@@ -1,3 +1,4 @@
+import { copy } from '../locales/index.js';
 import { ensureBooks } from '../domain/books.js';
 import type { VocabularySnapshot } from '../domain/snapshot.js';
 import type { VocabularyRepository } from '../ports/vocabulary-repository.js';
@@ -9,11 +10,11 @@ export class VocabularyApplication {
   private actions?: VocabularyCommands;
   constructor(private readonly repository: RecoveryRepository, private readonly createId: () => string) {}
   get snapshot(): VocabularySnapshot {
-    if (!this.current) throw new Error('Словарь ещё не загружен');
+    if (!this.current) throw new Error(copy.dictionaryNotLoaded);
     return this.current;
   }
   get commands(): VocabularyCommands {
-    if (!this.actions) throw new Error('Словарь ещё не загружен');
+    if (!this.actions) throw new Error(copy.dictionaryNotLoaded);
     return this.actions;
   }
   async load(): Promise<void> {

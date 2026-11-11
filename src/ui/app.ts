@@ -1,3 +1,5 @@
+import { nextLearningLanguage } from '../domain/learning-languages.js';
+import { copy } from '../locales/index.js';
 import { VocabularyApplication } from '../application/vocabulary-application.js';
 import { validateSnapshot } from '../domain/snapshot.js';
 import type { ThemePreference } from '../infrastructure/theme-preference.js';
@@ -19,7 +21,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     commands: () => application.commands,
     commit: async operation => {
       try { await application.commit(operation); }
-      catch (error) { alert('Не удалось сохранить данные. Изменения не применены. ' + errorMessage(error)); return false; }
+      catch (error) { alert(copy.saveFailed + errorMessage(error)); return false; }
       render(); return true;
     },
     navigate,
@@ -40,30 +42,30 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     catch (error) { showRecovery(errorMessage(error), () => application.readOriginal(), boot, restore); }
   }
   async function boot(source: HTMLElement | null = null): Promise<void> {
-    await runWithActivity('Загружаем словарь…', load, source);
+    await runWithActivity(copy.loadingDictionary, load, source);
     if (source && !document.getElementById('storageRecovery')) element('langBtn').focus();
   }
   async function loadImport(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0], source = input.closest('label'); if (!file) return; input.value = '';
-    try { await runWithActivity('Читаем файл…', report => add.load(file, report), source); }
-    catch (error) { await paintActivity(); alert('Ошибка файла: ' + errorMessage(error)); }
+    try { await runWithActivity(copy.readingFile, report => add.load(file, report), source); }
+    catch (error) { await paintActivity(); alert(copy.fileError + errorMessage(error)); }
   }
   async function restore(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0], source = input.closest('label'); if (!file || restoring) return; input.value = '';
     const recovering = !!document.getElementById('storageRecovery'); restoring = true;
     try {
-      const incoming = await runWithActivity('Читаем резервную копию…', async report => {
-        const text = await file.text(); await report('Проверяем резервную копию…');
+      const incoming = await runWithActivity(copy.readingBackup, async report => {
+        const text = await file.text(); await report(copy.checkingBackup);
         const snapshot: unknown = JSON.parse(text); validateSnapshot(snapshot); return snapshot;
       }, source);
       if (!incoming) return;
       await paintActivity();
-      if (!confirm('Заменить все локальные словари содержимым резервной копии?')) return;
-      await runWithActivity('Восстанавливаем данные…', async () => {
+      if (!confirm(copy.replaceDictionaries)) return;
+      await runWithActivity(copy.restoring, async () => {
         await application.restore(incoming); add.cancel(); study.reset(); render(); closeRecovery();
       }, source);
       if (recovering && !document.getElementById('storageRecovery')) element('langBtn').focus();
-    } catch (error) { await paintActivity(); alert('Не удалось восстановить: ' + errorMessage(error)); }
+    } catch (error) { await paintActivity(); alert(copy.restoreFailed + errorMessage(error)); }
     finally { restoring = false; }
   }
   const busy = (message: string, action: () => unknown): Action => source => runWithActivity(message, action, source);
@@ -71,31 +73,31 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     runWithActivity(message, action, (event as SubmitEvent).submitter || source.querySelector<HTMLElement>('button[type=submit]'));
   const actions: Record<string, Action> = {
     showPage: source => navigate(source.dataset.page as Page),
-    changeLanguage: busy('Сохраняем язык…', async () => {
-      const language = application.snapshot.activeLanguage === 'cs' ? 'en' : 'cs';
+    changeLanguage: busy(copy.savingLanguage, async () => {
+      const language = nextLearningLanguage(application.snapshot.activeLanguage);
       if (await ui.commit(() => application.commands.changeLanguage(language))) { study.reset(); study.render(); }
     }),
     toggleTheme: () => {
       const dark = !document.body.classList.contains('dark');
       try { theme.save(dark); document.body.classList.toggle('dark', dark); }
-      catch (error) { alert('Не удалось сохранить тему: ' + errorMessage(error)); }
+      catch (error) { alert(copy.themeSaveFailed + errorMessage(error)); }
     },
     newCard: () => editor.create(), openCard: source => editor.open(source.dataset.edit!),
-    closeModal: () => editor.close(), saveCard: submit('Сохраняем карточку…', () => editor.save()),
-    deleteCard: busy('Удаляем карточку…', () => editor.delete()),
+    closeModal: () => editor.close(), saveCard: submit(copy.savingCard, () => editor.save()),
+    deleteCard: busy(copy.deletingCard, () => editor.delete()),
     openBook: source => { home.openBook(Number(source.dataset.bookIndex)); dictionary.render(); },
     openBookEditor: () => books.open(), closeBookEditor: () => books.close(), resetBookForm: () => books.reset(),
     editBook: source => books.edit(Number(source.dataset.bookEdit)),
-    removeCover: source => runWithActivity('Убираем обложку…', () => books.removeCover(Number(source.dataset.bookCoverRemove)), source),
-    saveBook: submit('Сохраняем книгу…', () => books.save()),
+    removeCover: source => runWithActivity(copy.removingCover, () => books.removeCover(Number(source.dataset.bookCoverRemove)), source),
+    saveBook: submit(copy.savingBook, () => books.save()),
     renderLibrary: () => dictionary.render(), flip: () => study.flip(), editCurrent: () => study.editCurrent(),
-    rate: source => runWithActivity('Сохраняем ответ…', () => study.rate(source.dataset.remembered === 'true'), source),
-    showImportHelp: () => help.showImportHelp(), downloadImportExample: busy('Готовим пример файла…', () => help.downloadExample()),
+    rate: source => runWithActivity(copy.savingReview, () => study.rate(source.dataset.remembered === 'true'), source),
+    showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(copy.preparingExample, () => help.downloadExample()),
     loadImport: source => loadImport(source as HTMLInputElement),
     importChoice: source => add.showChoice(Number(source.dataset.choice)),
     applyBulkImport: () => add.applyBulk(), cancelImport: () => add.cancel(),
-    commitImport: busy('Импортируем карточки…', () => add.commit()),
-    exportData: busy('Готовим резервную копию…', () => download('moje-slovicka-backup-v03.json', structuredClone(application.snapshot))),
+    commitImport: busy(copy.importingCards, () => add.commit()),
+    exportData: busy(copy.preparingBackup, () => download('moje-slovicka-backup-v03.json', structuredClone(application.snapshot))),
     restoreBackup: source => restore(source as HTMLInputElement)
   };
   bindActions(document, actions);

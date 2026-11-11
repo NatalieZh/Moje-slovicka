@@ -182,3 +182,45 @@ test('card and cover uploads accept raster images and SVG is reserved for cards'
     await page.locator('#bookModalBg .smallbtn').click();
   }
 });
+
+
+test('dictionary language changes grammar and sorting independently of Russian UI and theme', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const czech = snapshot.languages.cs.cards[0];
+  snapshot.languages.cs.cards.push(
+    { ...czech, id: 'cs-chata', word: 'chatu', lemma: 'chata', gender: 'ta' },
+    { ...czech, id: 'cs-hrad', word: 'hradu', lemma: 'hrad', gender: 'ten' }
+  );
+  snapshot.languages.en = {
+    books: [{ id: 'book-en', title: 'English book', author: '', cover: '' }],
+    cards: [
+      { ...czech, id: 'en-hall', word: 'halls', lemma: 'hall', partOfSpeech: 'noun', gender: 'ten', book: 'English book' },
+      { ...czech, id: 'en-chalet', word: 'chalets', lemma: 'chalet', partOfSpeech: 'noun', gender: 'ta', book: 'English book' }
+    ]
+  };
+  await seed(context, snapshot);
+  await page.goto('/');
+  await page.locator('#themeBtn').click();
+  await page.locator('[data-p=library]').click();
+  await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
+  const brand = page.locator('.brand');
+  const brandColor = await brand.evaluate(node => getComputedStyle(node).color);
+
+  await page.locator('#langBtn').click();
+  await expect(page.locator('#langBtn')).toHaveText(/English/);
+  await expect(page.locator('#wordList strong')).toHaveText(['chalet', 'hall']);
+  await expect(page.locator('#wordList')).toContainText('В книге: halls');
+  await expect(page.locator('#library h1')).toHaveText('Все слова');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('body')).toHaveClass(/dark/);
+  expect(await brand.evaluate(node => getComputedStyle(node).color)).toBe(brandColor);
+  expect(await stored(page)).toEqual({ ...snapshot, activeLanguage: 'en' });
+
+  await page.reload();
+  await expect(page.locator('#langBtn')).toHaveText(/English/);
+  await expect(page.locator('body')).toHaveClass(/dark/);
+  await page.locator('#langBtn').click();
+  await page.locator('[data-p=library]').click();
+  await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
+  expect(await stored(page)).toEqual(snapshot);
+});

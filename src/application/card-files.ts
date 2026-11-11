@@ -1,3 +1,5 @@
+import { copy } from '../locales/index.js';
+import { isLearningLanguage, learningLanguageIds } from '../domain/learning-languages.js';
 import type { LearningLanguage } from '../domain/snapshot.js';
 import type { CardFields } from './vocabulary-commands.js';
 
@@ -14,23 +16,23 @@ export function parseCardFile(value: unknown): CardFile {
   let cards: unknown, language: LearningLanguage | undefined;
   if (Array.isArray(value)) cards = value;
   else {
-    if (!record(value) || value.version !== 1) throw new Error('Нужен файл карточек версии 1 или массив карточек');
+    if (!record(value) || value.version !== 1) throw new Error(copy.expectedCardFile);
     cards = value.cards;
     if (Object.hasOwn(value, 'language')) {
-      if (value.language !== 'cs' && value.language !== 'en') throw new Error('Неподдерживаемый язык файла: ожидается cs или en');
+      if (!isLearningLanguage(value.language)) throw new Error(copy.unsupportedFileLanguage(learningLanguageIds));
       language = value.language;
     }
   }
-  if (!Array.isArray(cards)) throw new Error('Нужен массив cards');
+  if (!Array.isArray(cards)) throw new Error(copy.expectedCards);
   const parsed = cards.map((card: unknown, index): CardFields => {
-    if (!record(card)) throw new Error(`Карточка ${index + 1}: нужен объект`);
+    if (!record(card)) throw new Error(copy.expectedCardObject(index + 1));
     for (const key of requiredFields) {
-      if (typeof card[key] !== 'string' || !card[key].trim()) throw new Error(`Карточка ${index + 1}: нужно непустое поле ${key}`);
+      if (typeof card[key] !== 'string' || !card[key].trim()) throw new Error(copy.expectedRequiredField(index + 1, key));
     }
     const fields: CardFields = { word: card.word as string, translation: card.translation as string, context: card.context as string };
     for (const key of optionalFields) {
       if (!Object.hasOwn(card, key)) continue;
-      if (typeof card[key] !== 'string') throw new Error(`Карточка ${index + 1}: поле ${key} должно быть строкой`);
+      if (typeof card[key] !== 'string') throw new Error(copy.expectedTextField(index + 1, key));
       fields[key] = card[key];
     }
     return fields;
