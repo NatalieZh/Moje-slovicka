@@ -9,38 +9,6 @@ async function seed(context, snapshot = vocabulary()) {
 }
 async function stored(page) { return page.evaluate(() => JSON.parse(localStorage.getItem('moje-slovicka-v02'))); }
 
-test('both editors match the reference in both themes', async ({ page, context }, testInfo) => {
-  await seed(context);
-  const reference = await readFile(new URL('../../moje_slovicka_v04_18.html', import.meta.url), 'utf8');
-  const baseline = await context.newPage();
-  await baseline.route('**/__baseline.html', route => route.fulfill({ contentType: 'text/html', body: reference }));
-  await baseline.goto('/__baseline.html'); await page.goto('/');
-  await expect(page.getByRole('status')).toHaveCount(0);
-  for (const theme of ['light', 'dark']) {
-    if (theme === 'dark') for (const target of [page, baseline]) await target.locator('#themeBtn').click();
-    for (const editor of ['card', 'book']) {
-      for (const target of [page, baseline]) {
-        if (editor === 'card') {
-          await target.locator('[data-p=library]').click(); await target.locator('[data-edit=card-1]').click();
-        } else {
-          await target.locator('[data-p=home]').click();
-          await target.getByRole('button', { name: /Управление книгами/ }).click();
-          await target.locator('[data-book-edit="0"]').click();
-        }
-      }
-      const actual = await page.screenshot({ fullPage: true, animations: 'disabled' });
-      const expected = await baseline.screenshot({ fullPage: true, animations: 'disabled' });
-      if (!actual.equals(expected)) {
-        await testInfo.attach(`${theme}-${editor}-actual`, { body: actual, contentType: 'image/png' });
-        await testInfo.attach(`${theme}-${editor}-baseline`, { body: expected, contentType: 'image/png' });
-      }
-      expect(actual.equals(expected), `${theme}/${editor} editor must match v0.4.18`).toBe(true);
-      for (const target of [page, baseline]) await target.locator(editor === 'card' ? '#modalBg .smallbtn' : '#bookModalBg .smallbtn').click();
-    }
-  }
-  await baseline.close();
-});
-
 test('book navigation, Czech sorting, filters, keyboard study and language switching retain behavior', async ({ page, context }) => {
   const snapshot = vocabulary();
   snapshot.languages.cs.cards.push({

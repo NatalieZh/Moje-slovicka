@@ -38,6 +38,7 @@ test('initial load shows status and keeps navigation disabled until ready', asyn
   await expect(page.getByRole('status')).toHaveText('Загружаем словарь…');
   await expect(page.locator('[data-p="library"]')).toBeDisabled();
   await expect(page.locator('#total')).toHaveText('0');
+  await expect.poll(() => page.evaluate(() => typeof window.__releaseLoad)).toBe('function');
   await page.evaluate(() => window.__releaseLoad());
   await expect(page.getByRole('status')).toHaveCount(0);
   await expect(page.locator('#total')).toHaveText('1');
