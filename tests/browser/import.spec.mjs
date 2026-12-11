@@ -140,3 +140,53 @@ test('bulk update visibly selects a unique similar card and reports prepared act
   await commit(page);
   expect((await stored(page)).languages.cs.cards[0]).toEqual({ ...vocabulary().languages.cs.cards[0], word: 'kotci', translation: 'новый перевод', lemma: 'kotec', context: 'Pes je v kotci.' });
 });
+
+
+test('preview attachments can be replaced or removed and are saved only for selected actions', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const original = 'https://example.test/cover.png';
+  snapshot.languages.cs.cards[0].image = original;
+  await seed(context, snapshot);
+  await page.goto('/');
+  await page.locator('[data-p=import]').click();
+  await upload(page, { version: 1, cards: [
+    content({ translation: 'updated' }),
+    content({ word: 'nové', context: 'Nové slovo.' }),
+    content({ word: 'jiné', context: 'Jiné slovo.' })
+  ] });
+  const image = color => ({
+    name: color + '.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5" fill="' + color + '"/></svg>')
+  });
+  const red = image('red'), blue = image('blue');
+  const data = file => 'data:image/svg+xml;base64,' + file.buffer.toString('base64');
+  const attach = async (row, file) => {
+    const controls = page.locator('#import-image-' + row);
+    const chooser = page.waitForEvent('filechooser');
+    await controls.getByRole('button', { name: /Добавить картинку|Заменить/ }).click();
+    await (await chooser).setFiles(file);
+    await expect(controls.locator('img')).toHaveAttribute('src', data(file));
+    await expect(page.getByRole('status')).toHaveCount(0);
+  };
+  await attach(0, blue);
+  await page.locator('#import-image-0').getByRole('button', { name: 'Убрать' }).click();
+  await expect(page.locator('#import-image-0 img')).toHaveCount(0);
+  await attach(1, red);
+  await attach(1, blue);
+  await attach(2, red);
+  await page.locator('[data-choice="0"]').selectOption('update:card-1');
+  await page.locator('[data-choice="2"]').selectOption('skip');
+  await commit(page);
+  let cards = (await stored(page)).languages.cs.cards;
+  expect(cards).toHaveLength(2);
+  expect(cards[0]).toMatchObject({ id: 'card-1', image: original, translation: 'updated' });
+  expect(cards[1]).toMatchObject({ word: 'nové', image: data(blue) });
+
+  await upload(page, { version: 1, cards: [content({ translation: 'updated again' })] });
+  await attach(0, red);
+  await page.locator('[data-choice="0"]').selectOption('update:card-1');
+  await commit(page);
+  cards = (await stored(page)).languages.cs.cards;
+  expect(cards[0]).toMatchObject({ id: 'card-1', image: data(red), reviews: snapshot.languages.cs.cards[0].reviews });
+});
