@@ -24,11 +24,25 @@ function visualVocabulary() {
   return snapshot;
 }
 
+async function stableScreenshot(page) {
+  // Compare idle views without transient hover styles from navigation.
+  await page.mouse.move(0, 0);
+  const options = { fullPage: true, animations: 'disabled', caret: 'hide' };
+  let previous;
+  let current;
+  await expect.poll(async () => {
+    current = await page.screenshot(options);
+    const stable = previous?.equals(current) ?? false;
+    previous = current;
+    return stable;
+  }, { message: 'Two successive screenshots should match' }).toBe(true);
+  return current;
+}
+
 async function compare(page, reference, label, testInfo) {
   await test.step(label, async () => {
-    const options = { fullPage: true, animations: 'disabled' };
-    const actual = await page.screenshot(options);
-    const expected = await reference.screenshot(options);
+    const actual = await stableScreenshot(page);
+    const expected = await stableScreenshot(reference);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });
     await testInfo.attach(label + ' (v0.4.18)', { body: expected, contentType: 'image/png' });
     expect.soft(actual.equals(expected), label + ' must match v0.4.18').toBe(true);
@@ -53,6 +67,7 @@ for (const theme of ['light', 'dark']) {
       await page.goto('/');
       await expect(page.locator('#total')).toHaveText('2');
       await expect(reference.locator('#total')).toHaveText('2');
+      await expect(page.getByRole('status')).toHaveCount(0);
       const pages = [page, reference];
       if (theme === 'dark') {
         for (const target of pages) await target.locator('#themeBtn').click();
