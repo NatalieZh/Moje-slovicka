@@ -1,0 +1,39 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { vocabulary } from '../fixtures/vocabulary.mjs';
+import { seedVocabulary, storedVocabulary } from '../browser/vocabulary-fixture.mjs';
+
+test('repository subpath loads the app, preserves edits on reload, and downloads the skill', async ({ page, context, baseURL }) => {
+  await seedVocabulary(context, vocabulary());
+  const failed = [];
+  page.on('pageerror', error => failed.push(error.message));
+  page.on('requestfailed', request => failed.push(request.url()));
+  page.on('response', response => { if (!response.ok()) failed.push(response.url()); });
+  await page.goto('./');
+  await expect(page.locator('#total')).toHaveText('1');
+  expect(await page.locator('.app').evaluate(node => getComputedStyle(node).maxWidth)).toBe('900px');
+  for (const screen of ['library', 'import', 'study', 'help', 'home']) {
+    await page.locator('[data-p=' + screen + ']').click();
+    await expect(page.locator('#' + screen)).toBeVisible();
+    expect(page.url()).toBe(baseURL);
+  }
+  await page.locator('[data-p=library]').click();
+  await page.locator('[data-edit=card-1]').click();
+  await page.locator('#eNote').fill('Synthetic hosted edit');
+  await page.locator('#editForm button[type=submit]').click();
+  await expect(page.locator('#modalBg')).not.toHaveClass(/open/);
+  const expected = vocabulary();
+  expected.languages.cs.cards[0].note = 'Synthetic hosted edit';
+  expect(await storedVocabulary(page)).toEqual(expected);
+  await page.reload();
+  await expect(page.locator('#total')).toHaveText('1');
+  expect(await storedVocabulary(page)).toEqual(expected);
+  await page.locator('[data-p=help]').click();
+  const downloaded = page.waitForEvent('download');
+  const link = page.getByRole('link', { name: /Скачать AI Skill v0.7/ });
+  expect(await link.evaluate(node => node.href)).toContain('/Moje-slovicka/ai-skills/');
+  await link.click();
+  const file = await downloaded;
+  expect(await readFile(await file.path())).toEqual(await readFile(new URL('../../moje_slovicka_AI_Skill_v0_7.zip', import.meta.url)));
+  expect(failed).toEqual([]);
+});
