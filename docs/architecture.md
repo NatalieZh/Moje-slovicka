@@ -7,7 +7,7 @@
 - Keep localStorage and its existing schema, keys, IDs, books and reviews.
 - Separate UI, application use cases, domain rules and storage adapters incrementally.
 - Keep learning language independent from UI locale; support cs/en before adding languages.
-- Private repository for now. Revisit visibility and GitHub Pages later.
+- Public repository. GitHub Pages publication uses the manually dispatched workflow after owner approval.
 - Database, authentication, cloud sync and PWA are later work, not implemented features.
 - Database migrations require explicit user approval.
 
