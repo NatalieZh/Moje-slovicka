@@ -6,6 +6,7 @@ import type { CardFields } from './vocabulary-commands.js';
 
 export interface ImportRow {
   fields: CardFields;
+  attachment?: string;
   candidates: Card[];
   exactId?: string;
   repeatOf?: number;
@@ -67,7 +68,7 @@ export function applyImportPlan(snapshot: VocabularySnapshot, preview: ImportPre
   if (JSON.stringify(cards) !== preview.sourceSignature) throw new Error(copy.staleImport);
   if (choices.length !== preview.rows.length) throw new Error(copy.missingChoices);
   // Revalidate at the application boundary; ignore IDs, counters and review data from files.
-  const fields = parseCardFile(preview.rows.map(row => row.fields)).cards;
+  const fields = parseCardFile(preview.rows.map(row => row.attachment ? { ...row.fields, image: row.attachment } : row.fields)).cards;
   const targets = new Set<string>();
   choices.forEach((choice, index) => {
     if (choice === 'add' || choice === 'skip') return;

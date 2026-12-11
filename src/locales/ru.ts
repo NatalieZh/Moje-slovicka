@@ -1,6 +1,12 @@
 import { pageText } from './ru-page.js';
 
 export const copy = {
+  importImageAdd: '+ Добавить картинку',
+  importImageOptional: 'Необязательно',
+  importImageReplace: 'Заменить',
+  importImageRemove: 'Убрать',
+  importImagePreview: 'Выбранная картинка',
+  importImageReading: 'Читаем картинку…',
   saveFailed: "Не удалось сохранить данные. Изменения не применены. ",
   loadingDictionary: "Загружаем словарь…",
   readingFile: "Читаем файл…",

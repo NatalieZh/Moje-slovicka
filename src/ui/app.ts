@@ -94,6 +94,19 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     rate: source => runWithActivity(copy.savingReview, () => study.rate(source.dataset.remembered === 'true'), source),
     showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(copy.preparingExample, () => help.downloadExample()),
     loadImport: source => loadImport(source as HTMLInputElement),
+    chooseImportImage: source => add.chooseImage(Number(source.dataset.row)),
+    removeImportImage: source => add.removeImage(Number(source.dataset.row)),
+    readImportImage: async source => {
+      const input = source as HTMLInputElement;
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      try {
+        await runWithActivity(copy.importImageReading, () => add.attachImage(Number(input.dataset.row), file));
+      } catch (error) {
+        alert(errorMessage(error));
+      }
+    },
     importChoice: source => add.showChoice(Number(source.dataset.choice)),
     applyBulkImport: () => add.applyBulk(), cancelImport: () => add.cancel(),
     commitImport: busy(copy.importingCards, () => add.commit()),
