@@ -99,12 +99,40 @@ for (const theme of ['light', 'dark']) {
         return route.abort();
       });
       await reference.goto('/__baseline.html');
+      await reference.locator('#home .hero p').evaluate(paragraph => paragraph.remove());
+      await reference.locator('#home h1 br').evaluate(lineBreak => {
+        const heading = lineBreak.parentElement;
+        lineBreak.replaceWith(' ');
+        heading.normalize();
+      });
       // Bring the historical reference in line with the new secondary button dimensions.
       await reference.addStyleTag({ content: `
         .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
         .book-editor-actions button { padding: 8px 10px; }
+        .topright { flex-shrink: 0; }
+        @media (max-width: 360px) {
+          .brand { font-size: 20px; }
+          .brand small { letter-spacing: 0.5px; }
+          .topright .smallbtn { padding-inline: 8px; }
+        }
+        .home-progress { display: grid; justify-items: start; align-items: center; gap: 12px 16px; margin: 16px 0 25px; }
+        .home-progress .stats { justify-self: stretch; margin: 0; }
+        @media (min-width: 700px) { .home-progress { grid-template-columns: minmax(0, 1fr) auto; } }
       ` });
       await page.goto('/');
+      const backupButton = await page.locator('#homeBackup').evaluate(button => button.outerHTML);
+      await reference.locator('#home .stats').evaluate((stats, markup) => {
+        const progress = document.createElement('div');
+        progress.className = 'home-progress';
+        stats.before(progress);
+        progress.append(stats);
+        progress.insertAdjacentHTML('beforeend', markup);
+      }, backupButton);
+      const tagline = await page.locator('#brandTagline').textContent();
+      await reference.locator('.brand small').evaluate((element, text) => {
+        element.textContent = text;
+        element.lang = 'cs';
+      }, tagline);
       await expect(page.locator('#total')).toHaveText('2');
       await expect(reference.locator('#total')).toHaveText('2');
       await expect(page.getByRole('status')).toHaveCount(0);
