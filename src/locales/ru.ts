@@ -1,6 +1,7 @@
 import { pageText } from './ru-page.js';
 
 export const copy = {
+  brandTaglines: { cs: pageText.tagline, en: 'words worth keeping' },
   importImageAdd: '+ Добавить картинку',
   importImageOptional: 'Необязательно',
   importImageReplace: 'Заменить',

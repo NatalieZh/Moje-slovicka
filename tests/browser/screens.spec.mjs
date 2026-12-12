@@ -346,6 +346,9 @@ test('dictionary language changes grammar and sorting independently of Russian U
   await page.locator('[data-p=library]').click();
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
   const brand = page.locator('.brand');
+  const tagline = brand.locator('small');
+  await expect(tagline).toHaveText('slova s příběhem');
+  await expect(tagline).toHaveAttribute('lang', 'cs');
   const brandColor = await brand.evaluate(node => getComputedStyle(node).color);
   const czechFlag = page.getByRole('button', { name: 'Čeština', exact: true }).locator('svg[data-language="cs"]');
   const englishFlag = page.getByRole('button', { name: 'English', exact: true }).locator('svg[data-language="en"]');
@@ -353,6 +356,8 @@ test('dictionary language changes grammar and sorting independently of Russian U
 
   await page.locator('#langBtn').click();
   await expect(englishFlag).toBeVisible();
+  await expect(tagline).toHaveText('words worth keeping');
+  await expect(tagline).toHaveAttribute('lang', 'en');
   await expect(page.locator('#wordList strong')).toHaveText(['chalet', 'hall']);
   await expect(page.locator('#wordList')).toContainText('В книге: halls');
   await expect(page.locator('#library h1')).toHaveText('Все слова');
@@ -363,9 +368,11 @@ test('dictionary language changes grammar and sorting independently of Russian U
 
   await page.reload();
   await expect(englishFlag).toBeVisible();
+  await expect(tagline).toHaveText('words worth keeping');
   await expect(page.locator('body')).toHaveClass(/dark/);
   await page.locator('#langBtn').click();
   await expect(czechFlag).toBeVisible();
+  await expect(tagline).toHaveText('slova s příběhem');
   await page.locator('[data-p=library]').click();
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
   expect(await stored(page)).toEqual(snapshot);

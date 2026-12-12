@@ -15,6 +15,9 @@ export class HomeScreen {
   render(): void {
     const snapshot = this.ui.snapshot(), data = snapshot.languages[snapshot.activeLanguage], cards = data.cards;
     element('langBtn').innerHTML = renderLanguageButton(snapshot.activeLanguage);
+    const tagline = element('brandTagline');
+    tagline.textContent = copy.brandTaglines[snapshot.activeLanguage];
+    tagline.lang = snapshot.activeLanguage;
     element('total').textContent = String(cards.length);
     const knownTotal = cards.filter(isRemembered).length;
     element('known').textContent = String(knownTotal);

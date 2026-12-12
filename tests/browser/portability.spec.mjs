@@ -28,10 +28,10 @@ test('a downloaded backup restores both dictionaries and every review in a fresh
   await page.locator('[data-p=study]').click();
   await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
-  await page.locator('[data-p=import]').click();
+  await page.locator('[data-p=home]').click();
 
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Сохранить данные в файл', exact: true }).click();
+  await page.getByRole('button', { name: 'Сохранить слова и прогресс', exact: true }).click();
   const download = await downloadEvent;
   const bytes = await readFile(await download.path());
   const exported = JSON.parse(bytes.toString('utf8'));
