@@ -1,5 +1,5 @@
 export const pageText = {
-  "title": "Moje slovíčka 0.4.18",
+  "title": "Moje slovíčka",
   "brand": "moje slovíčka",
   "tagline": "words worth keeping",
   "themeToggle": "Смена темы",
