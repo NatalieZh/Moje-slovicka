@@ -11,6 +11,7 @@ async function stored(page) { return page.evaluate(() => JSON.parse(localStorage
 
 test('book navigation, Czech sorting, filters, keyboard study and language switching retain behavior', async ({ page, context }) => {
   const snapshot = vocabulary();
+  snapshot.languages.cs.cards[0].reviews[0].remembered = false;
   snapshot.languages.cs.cards.push({
     id: 'card-2', word: 'se nedal', lemma: 'dát se', translation: 'не поддался', context: 'On se nedal.',
     book: 'Další kniha', known: 0, missed: 0, reviews: []
@@ -37,7 +38,7 @@ test('book navigation, Czech sorting, filters, keyboard study and language switc
   expect((await stored(page)).languages).toEqual(snapshot.languages);
 });
 
-test('study filters the review queue by book and can return to all cards', async ({ page, context }) => {
+test('study filters by book and removes remembered cards from the review queue', async ({ page, context }) => {
   const snapshot = vocabulary();
   const data = snapshot.languages.cs;
   const otherTitle = 'Další kniha';
@@ -48,10 +49,15 @@ test('study filters the review queue by book and can return to all cards', async
   data.cards.push(
     { id: 'card-2', word: 'les', translation: 'лес', context: 'Vidím les.', book: `  ${otherTitle}  ` },
     { id: 'unfiled', word: 'pes', translation: 'собака', context: 'Vidím psa.' },
-    { id: 'card-3', word: 'strom', translation: 'дерево', context: 'Vidím strom.', book: otherTitle }
+    { id: 'card-3', word: 'strom', translation: 'дерево', context: 'Vidím strom.', book: otherTitle, known: 2,
+      reviews: [{ time: '2026-01-02T12:00:00.000Z', remembered: false }] },
+    { id: 'card-4', word: 'hory', translation: 'горы', context: 'Vidím hory.', book: otherTitle },
+    { id: 'legacy-known', word: 'hora', translation: 'гора', context: 'To je hora.', book: otherTitle, known: 1 }
   );
   await seed(context, snapshot);
   await page.goto('/');
+  await expect(page.locator('#known')).toHaveText('2');
+  await expect(page.locator('#learning')).toHaveText('4');
   await page.locator('[data-p=study]').click();
 
   const filter = page.getByLabel('Книга для повторения');
@@ -70,24 +76,89 @@ test('study filters the review queue by book and can return to all cards', async
   await expect(position).toHaveText('Карточка 1 из 4');
   await face.click();
   await filter.selectOption({ label: otherTitle });
-  await expect(position).toHaveText('Карточка 1 из 2');
+  await expect(position).toHaveText('Карточка 1 из 3');
   await expect(face.locator('h2')).toHaveText('les');
-  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
-  await expect(position).toHaveText('Карточка 2 из 2');
+  const remember = page.getByRole('button', { name: '✓ Помню', exact: true });
+  await remember.click();
+  await expect(position).toHaveText('Карточка 1 из 2');
   await expect(face.locator('h2')).toHaveText('strom');
   await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
-  await expect(face.locator('h2')).toHaveText('les');
+  await expect(position).toHaveText('Карточка 2 из 2');
+  await expect(face.locator('h2')).toHaveText('hory');
+  await remember.click();
+  await expect(face.locator('h2')).toHaveText('strom');
 
   const reviewed = (await stored(page)).languages.cs.cards;
-  expect(reviewed.map(card => card.reviews?.length ?? 0)).toEqual([1, 1, 0, 1]);
+  expect(reviewed.map(card => card.reviews?.length ?? 0)).toEqual([1, 1, 0, 2, 1, 0]);
   expect(reviewed[1]).toMatchObject({ known: 1 });
   expect(reviewed[3]).toMatchObject({ missed: 1 });
+  await remember.click();
+  await expect(position).toHaveText('Все слова из этой книги уже знакомы');
+  await expect(face).toBeHidden();
   await filter.selectOption({ label: 'Prázdná kniha' });
   await expect(position).toHaveText('В этой книге пока нет слов для повторения');
   await expect(face).toBeHidden();
   await filter.selectOption('');
-  await expect(position).toHaveText('Карточка 1 из 4');
-  await expect(face.locator('h2')).toHaveText('kotce');
+  await expect(position).toHaveText('Карточка 1 из 1');
+  await expect(face.locator('h2')).toHaveText('pes');
+  await remember.click();
+  await expect(position).toHaveText('Все слова уже знакомы');
+  await page.reload();
+  await page.locator('[data-p=study]').click();
+  await expect(position).toHaveText('Все слова уже знакомы');
+});
+
+test('known review respects the book and returns forgotten cards to learning', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const data = snapshot.languages.cs;
+  const title = 'Další kniha';
+  const knownCard = data.cards[0];
+  data.books.push({ id: 'book-2', title });
+  data.cards.push(
+    { ...knownCard, id: 'known-forest', word: 'les', translation: 'лес', context: 'Vidím les.', book: title },
+    { ...knownCard, id: 'known-tree', word: 'strom', translation: 'дерево', context: 'Vidím strom.', book: title },
+    { id: 'new-dog', word: 'pes', translation: 'собака', context: 'Vidím psa.', book: title }
+  );
+  await seed(context, snapshot);
+  await page.goto('/');
+  await page.locator('[data-p=study]').click();
+
+  const filter = page.getByLabel('Книга для повторения');
+  const status = page.locator('#studyLabel');
+  const word = page.locator('#studyFace h2');
+  const reviewKnown = page.getByRole('button', { name: 'Повторить знакомые', exact: true });
+  const backToLearning = page.getByRole('button', { name: 'Вернуться к изучению', exact: true });
+  await expect(word).toHaveText('pes');
+  await reviewKnown.click();
+  await expect(status).toHaveText('Знакомые слова · карточка 1 из 3');
+  await expect(word).toHaveText('kotce');
+
+  await filter.selectOption({ label: title });
+  await expect(status).toHaveText('Знакомые слова · карточка 1 из 2');
+  await expect(word).toHaveText('les');
+  await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
+  await expect(status).toHaveText('Знакомые слова · карточка 2 из 2');
+  await expect(word).toHaveText('strom');
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await expect(status).toHaveText('Знакомые слова повторены');
+  await expect(word).toBeHidden();
+
+  await backToLearning.click();
+  await expect(filter).toHaveValue('book-2');
+  await expect(status).toHaveText('Карточка 1 из 2');
+  await expect(word).toHaveText('les');
+  await reviewKnown.click();
+  await expect(status).toHaveText('Знакомые слова · карточка 1 из 1');
+  await expect(word).toHaveText('strom');
+  const reviewed = (await stored(page)).languages.cs.cards;
+  expect(reviewed.map(card => card.reviews?.length ?? 0)).toEqual([1, 2, 2, 0]);
+  expect(reviewed[1].reviews.at(-1).remembered).toBe(false);
+  expect(reviewed[2].reviews.at(-1).remembered).toBe(true);
+
+  await page.reload();
+  await page.locator('[data-p=study]').click();
+  await expect(reviewKnown).toBeVisible();
+  await expect(word).toHaveText('les');
 });
 
 test('create, rename, review, export and delete preserve the existing dictionary', async ({ page, context }) => {
@@ -160,6 +231,7 @@ test('legacy book links and unsupported media survive ordinary edits', async ({ 
   const snapshot = vocabulary();
   const card = snapshot.languages.cs.cards[0];
   const book = snapshot.languages.cs.books[0];
+  card.reviews[0].remembered = false;
   card.book = '  ' + book.title + '  ';
   card.image = ' http://example.test/legacy.gif ';
   book.cover = 'data:image/gif;base64,R0lGODlh';
@@ -192,7 +264,9 @@ test('legacy book links and unsupported media survive ordinary edits', async ({ 
 });
 
 test('card and cover uploads accept raster images and SVG is reserved for cards', async ({ page, context }) => {
-  await seed(context);
+  const snapshot = vocabulary();
+  snapshot.languages.cs.cards[0].reviews[0].remembered = false;
+  await seed(context, snapshot);
   await page.goto('/');
   for (const mimeType of ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']) {
     const svg = mimeType === 'image/svg+xml';
@@ -217,11 +291,15 @@ test('card and cover uploads accept raster images and SVG is reserved for cards'
     await expect.poll(() => thumbnail.evaluate(node => node.naturalWidth)).toBe(2);
     await page.locator('[data-p=study]').click();
     const image = page.locator('#studyFace img');
+    await expect(page.locator('#studyFace h2')).toHaveText('kotce');
+    await expect(page.locator('#studyFace blockquote')).toHaveText('Pes vyšel z kotce.');
+    await expect(image).toHaveCount(0);
+    await page.locator('#studyFace').click();
+    await expect(page.locator('#studyFace h2')).toHaveText('вольера');
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(2);
     await page.locator('#studyFace').click();
-    await expect(page.locator('#studyFace h2')).toHaveText('вольера');
-    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(2);
+    await expect(image).toHaveCount(0);
     expect((await stored(page)).languages.cs.cards[0].image).toContain('data:' + mimeType + ';base64,');
     await page.locator('[data-p=home]').click();
     await page.getByRole('button', { name: /Управление книгами/ }).click();

@@ -7,6 +7,7 @@ test('a downloaded backup restores both dictionaries and every review in a fresh
   const snapshot = vocabulary();
   const card = snapshot.languages.cs.cards[0];
   card.note = 'Synthetic backup round-trip';
+  card.reviews[0].remembered = false;
   snapshot.languages.cs.books[0].author = 'Synthetic author';
   snapshot.languages.en = {
     books: [{ id: 'en-book', title: 'Practice book', author: '', cover: '' }],
@@ -25,8 +26,8 @@ test('a downloaded backup restores both dictionaries and every review in a fresh
   await seedVocabulary(context, snapshot);
   await page.goto('/');
   await page.locator('[data-p=study]').click();
-  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await page.locator('[data-p=import]').click();
 
   const downloadEvent = page.waitForEvent('download');
@@ -43,8 +44,8 @@ test('a downloaded backup restores both dictionaries and every review in a fresh
     missed: card.missed + 1,
     reviews: [
       ...card.reviews,
-      { time: expect.any(String), remembered: true },
-      { time: expect.any(String), remembered: false }
+      { time: expect.any(String), remembered: false },
+      { time: expect.any(String), remembered: true }
     ]
   }]);
 

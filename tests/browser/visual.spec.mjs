@@ -28,13 +28,17 @@ async function stableScreenshot(page, selector) {
   // Compare idle views without transient hover styles from navigation.
   await page.mouse.move(0, 0);
   const options = { fullPage: true, animations: 'disabled', caret: 'hide' };
-  // Rounded corners can rasterize differently when the card sits at a different vertical offset.
-  const studyOptions = { animations: options.animations, caret: options.caret, style: '#studyFace { border-radius: 0; }' };
+  const region = selector ? page.locator(selector) : null;
+  const bounds = await region?.boundingBox();
+  // Compare the card at the same pixel origin even when the controls above it have moved.
+  const style = bounds
+    ? `${selector} { position: fixed; inset: 0 auto auto 0; width: ${bounds.width}px; background: var(--bg); z-index: 20; }`
+    : '';
   let previous;
   let current;
   await expect.poll(async () => {
-    current = selector
-      ? await page.locator(selector).screenshot(studyOptions)
+    current = region
+      ? await region.screenshot({ animations: options.animations, caret: options.caret, style })
       : await page.screenshot(options);
     const stable = previous?.equals(current) ?? false;
     previous = current;
@@ -104,7 +108,7 @@ for (const theme of ['light', 'dark']) {
         }
         if (screen === 'study') {
           await expect(page.locator('#studyFace h2')).toHaveText('se nedal');
-          await expect(page.locator('#studyFace img')).toBeVisible();
+          await expect(page.locator('#studyFace img')).toHaveCount(0);
           for (const target of pages) {
             await target.locator('#studyFace').click();
             const image = target.locator('#studyFace img');
@@ -112,6 +116,11 @@ for (const theme of ['light', 'dark']) {
           }
           await expect(page.locator('#studyFace h2')).toHaveText('не сдался');
           await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
+        }
+        if (screen === 'help') {
+          const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть перевод.', { exact: false }).textContent();
+          await reference.getByText('Для просмотра перевода нужно открыть карточку.', { exact: false })
+            .evaluate((paragraph, text) => { paragraph.textContent = text; }, instructions);
         }
         if (screen !== 'library' && screen !== 'study') await compare(page, reference, screen, testInfo);
       }

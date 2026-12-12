@@ -150,7 +150,9 @@ test('failed import keeps the preview and retry does not duplicate cards', async
 });
 
 test('failed book edit, review and language switch leave committed state intact', async ({ page, context }) => {
-  await seed(context);
+  const original = vocabulary();
+  original.languages.cs.cards[0].reviews[0].remembered = false;
+  await seed(context, JSON.stringify(original));
   const dialogs = handleDialogs(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Управление книгами/ }).click();
@@ -168,9 +170,10 @@ test('failed book edit, review and language switch leave committed state intact'
   await page.locator('#langBtn').click();
   await expect.poll(() => dialogs.length).toBe(3);
   await expect(page.locator('#langBtn')).toContainText('Čeština');
-  expect(await stored(page)).toEqual(vocabulary());
+  expect(await stored(page)).toEqual(original);
   await page.evaluate(() => { window.__denyVocabularyWrites = false; });
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await expect(page.locator('#studyLabel')).toHaveText('Все слова уже знакомы');
   await expect.poll(async () => (await stored(page)).languages.cs.cards[0].known).toBe(5);
   const card = (await stored(page)).languages.cs.cards[0];
   expect(card.reviews).toHaveLength(2);

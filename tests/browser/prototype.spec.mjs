@@ -61,8 +61,7 @@ test('edit and import preserve identity and history through reload', async ({ pa
     reviews: snapshot.languages.cs.cards[0].reviews
   });
   await page.locator('[data-p="study"]').click();
-  await expect(page.locator('#studyFace h2')).toHaveText('kotce');
-  await page.locator('#studyFace').click();
-  await expect(page.locator('#studyFace h2')).toHaveText('вольера — импорт');
+  await expect(page.locator('#studyLabel')).toHaveText('Все слова уже знакомы');
+  await expect(page.locator('#studyFace')).toBeHidden();
   expect(errors).toEqual([]);
 });

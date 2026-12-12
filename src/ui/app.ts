@@ -93,6 +93,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     saveBook: submit(copy.savingBook, () => books.save()),
     renderLibrary: () => dictionary.render(), flip: () => study.flip(), editCurrent: () => study.editCurrent(),
     selectStudyBook: source => study.selectBook((source as HTMLSelectElement).value),
+    toggleStudyMode: () => study.toggleReviewMode(),
     rate: source => runWithActivity(copy.savingReview, () => study.rate(source.dataset.remembered === 'true'), source),
     showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(copy.preparingExample, () => help.downloadExample()),
     loadImport: source => loadImport(source as HTMLInputElement),
