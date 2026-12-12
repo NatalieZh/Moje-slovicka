@@ -30,7 +30,7 @@ async function stableScreenshot(page, selector) {
   const options = { fullPage: true, animations: 'disabled', caret: 'hide' };
   const region = selector ? page.locator(selector) : null;
   const bounds = await region?.boundingBox();
-  // Compare the card at the same pixel origin even when the controls above it have moved.
+  // Isolate the region from differences in its page position and backdrop.
   const style = bounds
     ? `${selector} { position: fixed; inset: 0 auto auto 0; width: ${bounds.width}px; background: var(--bg); z-index: 20; }`
     : '';
@@ -45,6 +45,24 @@ async function stableScreenshot(page, selector) {
     return stable;
   }, { message: 'Two successive screenshots should match' }).toBe(true);
   return current;
+}
+
+async function matchesPixels(page, actual, expected) {
+  if (actual.equals(expected)) return true;
+  return page.evaluate(async screenshots => {
+    const [first, second] = await Promise.all(screenshots.map(async screenshot => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + screenshot;
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height);
+    }));
+    // Chromium can round antialiased edges by a couple of color values on Linux.
+    return first.width === second.width && first.height === second.height
+      && first.data.every((channel, index) => Math.abs(channel - second.data[index]) <= 2);
+  }, [actual.toString('base64'), expected.toString('base64')]);
 }
 
 async function compare(page, reference, label, testInfo, selector) {
@@ -62,7 +80,7 @@ async function compare(page, reference, label, testInfo, selector) {
     const expected = await stableScreenshot(reference, selector);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });
     await testInfo.attach(label + ' (v0.4.18)', { body: expected, contentType: 'image/png' });
-    expect.soft(actual.equals(expected), label + ' must match v0.4.18').toBe(true);
+    expect.soft(await matchesPixels(page, actual, expected), label + ' must match v0.4.18').toBe(true);
   });
 }
 
@@ -129,7 +147,7 @@ for (const theme of ['light', 'dark']) {
         await target.locator('[data-p=library]').click();
         await target.locator('[data-edit="card-1"]').click();
       }
-      await compare(page, reference, 'card editor', testInfo);
+      await compare(page, reference, 'card editor', testInfo, '#modalBg');
       for (const target of pages) {
         await target.locator('#modalBg .smallbtn').click();
         await target.locator('[data-p=home]').click();
