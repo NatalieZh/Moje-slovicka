@@ -1,6 +1,5 @@
 interface LanguageConfiguration {
   name: string;
-  flag: string;
   locale: string;
   nounPart: RegExp;
   nounArticles: readonly string[];
@@ -9,14 +8,12 @@ interface LanguageConfiguration {
 export const learningLanguages = {
   cs: {
     name: 'Čeština',
-    flag: '🇨🇿',
     locale: 'cs',
     nounPart: /podstatn|substantiv|\bnoun\b/,
     nounArticles: ['ten', 'ta', 'to']
   },
   en: {
     name: 'English',
-    flag: '🇬🇧',
     locale: 'en',
     nounPart: /\bnoun\b/,
     nounArticles: [] as readonly string[]
@@ -34,11 +31,6 @@ export function isLearningLanguage(value: unknown): value is LearningLanguage {
 export function nextLearningLanguage(current: LearningLanguage): LearningLanguage {
   const index = learningLanguageIds.indexOf(current);
   return learningLanguageIds[(index + 1) % learningLanguageIds.length];
-}
-
-export function dictionaryLabel(language: LearningLanguage): string {
-  const { flag, name } = learningLanguages[language];
-  return `${flag} ${name} ▾`;
 }
 
 const collators = new Map<LearningLanguage, Intl.Collator>();

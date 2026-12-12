@@ -213,13 +213,16 @@ test('failed cover removal leaves the cover in memory and storage', async ({ pag
   const dialogs = handleDialogs(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Управление книгами/ }).click();
+  await page.locator('[data-book-edit="0"]').click();
+  const removeCover = page.getByRole('button', { name: 'Убрать обложку', exact: true });
+  await expect(removeCover).toHaveCSS('height', '40px');
   await page.evaluate(() => { window.__denyVocabularyWrites = true; });
-  await page.locator('[data-book-cover-remove="0"]').click();
+  await removeCover.click();
   await expect.poll(() => dialogs.filter(dialog => dialog.type === 'alert').length).toBe(1);
   expect(await stored(page)).toEqual(original);
   await expect(page.locator('#bookEditorList img')).toHaveAttribute('src', original.languages.cs.books[0].cover);
   await page.evaluate(() => { window.__denyVocabularyWrites = false; });
-  await page.locator('[data-book-cover-remove="0"]').click();
+  await removeCover.click();
   await expect(page.locator('#bookEditorList img')).toHaveCount(0);
   expect((await stored(page)).languages.cs.books[0].cover).toBe('');
 });

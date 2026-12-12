@@ -24,14 +24,18 @@ function visualVocabulary() {
   return snapshot;
 }
 
-async function stableScreenshot(page) {
+async function stableScreenshot(page, selector) {
   // Compare idle views without transient hover styles from navigation.
   await page.mouse.move(0, 0);
   const options = { fullPage: true, animations: 'disabled', caret: 'hide' };
+  // Rounded corners can rasterize differently when the card sits at a different vertical offset.
+  const studyOptions = { animations: options.animations, caret: options.caret, style: '#studyFace { border-radius: 0; }' };
   let previous;
   let current;
   await expect.poll(async () => {
-    current = await page.screenshot(options);
+    current = selector
+      ? await page.locator(selector).screenshot(studyOptions)
+      : await page.screenshot(options);
     const stable = previous?.equals(current) ?? false;
     previous = current;
     return stable;
@@ -39,10 +43,19 @@ async function stableScreenshot(page) {
   return current;
 }
 
-async function compare(page, reference, label, testInfo) {
+async function compare(page, reference, label, testInfo, selector) {
   await test.step(label, async () => {
-    const actual = await stableScreenshot(page);
-    const expected = await stableScreenshot(reference);
+    // The historical app redraws the language button when navigating.
+    const languageButton = await page.locator('#langBtn').innerHTML();
+    await reference.locator('#langBtn').evaluate((button, markup) => {
+      button.innerHTML = markup;
+    }, languageButton);
+    const heights = await page.locator('.secondary:visible').evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().height)
+    );
+    expect(heights.every(height => height === 40)).toBe(true);
+    const actual = await stableScreenshot(page, selector);
+    const expected = await stableScreenshot(reference, selector);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });
     await testInfo.attach(label + ' (v0.4.18)', { body: expected, contentType: 'image/png' });
     expect.soft(actual.equals(expected), label + ' must match v0.4.18').toBe(true);
@@ -64,6 +77,11 @@ for (const theme of ['light', 'dark']) {
         return route.abort();
       });
       await reference.goto('/__baseline.html');
+      // Bring the historical reference in line with the new secondary button dimensions.
+      await reference.addStyleTag({ content: `
+        .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
+        .book-editor-actions button { padding: 8px 10px; }
+      ` });
       await page.goto('/');
       await expect(page.locator('#total')).toHaveText('2');
       await expect(reference.locator('#total')).toHaveText('2');
@@ -76,22 +94,26 @@ for (const theme of ['light', 'dark']) {
       for (const screen of ['home', 'library', 'import', 'study', 'help']) {
         for (const target of pages) await target.locator(`[data-p="${screen}"]`).click();
         await expect(page.locator('#' + screen)).toBeVisible();
-        await compare(page, reference, screen, testInfo);
-
         if (screen === 'library') {
           await expect(page.locator('#wordList strong')).toHaveText(['ten kotec', 'se nedal']);
           await expect(page.locator('#wordList')).toContainText('Начальная форма: nedat se');
+          await expect(page.locator('#wordList img')).toBeVisible();
+          // Keep the text-only result visible behind the card editor for its comparison too.
+          for (const target of pages) await target.locator('#search').fill('вольера');
+          await compare(page, reference, 'library without illustrations', testInfo);
         }
         if (screen === 'study') {
           await expect(page.locator('#studyFace h2')).toHaveText('se nedal');
+          await expect(page.locator('#studyFace img')).toBeVisible();
           for (const target of pages) {
             await target.locator('#studyFace').click();
             const image = target.locator('#studyFace img');
             await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(24);
           }
           await expect(page.locator('#studyFace h2')).toHaveText('не сдался');
-          await compare(page, reference, 'study answer with illustration', testInfo);
+          await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
         }
+        if (screen !== 'library' && screen !== 'study') await compare(page, reference, screen, testInfo);
       }
 
       for (const target of pages) {

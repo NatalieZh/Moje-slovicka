@@ -3,6 +3,7 @@ import { dictionaryBase, dictionaryDetail, dictionaryHead, type DisplayCard } fr
 import { dictionaryCollator, learningLanguages, type LearningLanguage } from '../../domain/learning-languages.js';
 import { copy } from '../../locales/index.js';
 import type { UiContext } from '../context.js';
+import { hideBrokenIllustrations, renderCardIllustration } from '../card-illustration.js';
 import { element, field, escapeHtml } from '../dom.js';
 
 export function dictionarySubline(card: DisplayCard, language: LearningLanguage): string {
@@ -13,7 +14,7 @@ export function dictionarySubline(card: DisplayCard, language: LearningLanguage)
 }
 
 export class DictionaryScreen {
-  constructor(private readonly ui: UiContext) {}
+  constructor(private readonly ui: UiContext) { hideBrokenIllustrations(element('wordList')); }
 
   render(): void {
     const { activeLanguage, languages } = this.ui.snapshot();
@@ -40,7 +41,8 @@ export class DictionaryScreen {
     element('wordList').innerHTML = cards.map(({ card, bookTitle, head }) => {
       const subline = dictionarySubline(card, activeLanguage);
       const detail = subline ? `<div class="count">${escapeHtml(subline)}</div>` : '';
-      return `<div class="word"><div><strong>${escapeHtml(head)}</strong>${detail}<div class="muted">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(bookTitle)}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">${copy.edit}</button></div>`;
+      const illustration = renderCardIllustration(card.image, true);
+      return `<div class="word">${illustration}<div class="word-text"><strong>${escapeHtml(head)}</strong>${detail}<div class="muted">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(bookTitle)}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">${copy.edit}</button></div>`;
     }).join('') || `<p class="muted">${copy.noCards}</p>`;
   }
 }
