@@ -1,4 +1,4 @@
-import { ensureBooks, saveBook, type BookFields } from '../domain/books.js';
+import { deleteBook, ensureBooks, saveBook, type BookFields } from '../domain/books.js';
 import type { Book, Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { VocabularySession } from './vocabulary-session.js';
 import { applyImportPlan, type ImportPreview, type ImportCounts } from './import-plan.js';
@@ -32,6 +32,10 @@ export class VocabularyCommands {
 
   removeCover(language: LearningLanguage, id: Book['id']): Promise<VocabularySnapshot> {
     return this.update(draft => { const book = draft.languages[language].books?.find(book => book.id === id); if (book) book.cover = ''; });
+  }
+
+  deleteBook(language: LearningLanguage, id: Book['id']): Promise<VocabularySnapshot> {
+    return this.update(draft => deleteBook(draft.languages[language], id));
   }
 
   recordReview(language: LearningLanguage, id: string, remembered: boolean): Promise<VocabularySnapshot> {

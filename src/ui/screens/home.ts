@@ -1,7 +1,7 @@
-import { dictionaryLabel } from '../../domain/learning-languages.js';
 import { copy } from '../../locales/index.js';
 import { groupCardsByBook } from '../../domain/books.js';
 import { renderBookCover } from '../book-cover.js';
+import { renderLanguageButton } from '../language-button.js';
 import type { UiContext } from '../context.js';
 import { element, field, escapeHtml } from '../dom.js';
 export class HomeScreen {
@@ -13,7 +13,7 @@ export class HomeScreen {
   }
   render(): void {
     const snapshot = this.ui.snapshot(), data = snapshot.languages[snapshot.activeLanguage], cards = data.cards;
-    element('langBtn').textContent = dictionaryLabel(snapshot.activeLanguage);
+    element('langBtn').innerHTML = renderLanguageButton(snapshot.activeLanguage);
     element('total').textContent = String(cards.length);
     element('known').textContent = String(cards.filter(card => (card.known || 0) > 0).length);
     element('learning').textContent = String(cards.filter(card => (card.known || 0) === 0).length);

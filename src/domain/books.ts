@@ -43,6 +43,16 @@ export function ensureBooks(snapshot: VocabularySnapshot, createId: () => string
 
 export interface BookFields { old: string; title: string; author: string; cover: string | null }
 
+export function deleteBook(data: LanguageData, id: Book['id']): void {
+  const books = data.books ?? [];
+  const book = books.find(book => book.id === id);
+  if (!book) return;
+  for (const card of data.cards) {
+    if (linkedBook(card.book || '', books) === book) card.book = '';
+  }
+  data.books = books.filter(candidate => candidate !== book);
+}
+
 export function hasBookTitleConflict(books: readonly Book[], title: string, old: string): boolean {
   return books.some(book => book.title !== old && book.title.toLowerCase() === title.toLowerCase());
 }
