@@ -217,6 +217,9 @@ test('deleting the coverless sample book requires confirmation and keeps its car
   });
   await remove.click();
   await confirmation;
+  const expected = { books: [otherBook], cards: [{ ...data.cards[0], book: '' }] };
+  await expect.poll(async () => (await stored(page)).languages.cs).toEqual(expected);
+  await expect(page.getByRole('status')).toHaveCount(0);
   await expect(remove).toHaveCount(0);
   await expect(page.locator('#bookEditorList')).toContainText(otherBook.title);
   await page.reload();
@@ -224,7 +227,7 @@ test('deleting the coverless sample book requires confirmation and keeps its car
   await expect(page.locator('#books')).not.toContainText(title);
   await page.getByRole('button', { name: 'Открыть слова из книги: Без книги', exact: true }).click();
   await expect(page.locator('#wordList strong')).toHaveText('ten kotec');
-  expect((await stored(page)).languages.cs).toEqual({ books: [otherBook], cards: [{ ...data.cards[0], book: '' }] });
+  expect((await stored(page)).languages.cs).toEqual(expected);
 });
 
 test('legacy book links and unsupported media survive ordinary edits', async ({ page, context }) => {
