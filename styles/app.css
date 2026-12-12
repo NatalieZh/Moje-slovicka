@@ -58,6 +58,19 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   margin: 0;
 }
 
+.study-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.study-toolbar p {
+  margin: 0;
+}
+
 @media (min-width: 700px) {
   .study-header {
     grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
