@@ -24,10 +24,10 @@ function visualVocabulary() {
   return snapshot;
 }
 
-async function stableScreenshot(page, selector) {
+async function stableScreenshot(page, selector, screenshotStyle) {
   // Compare idle views without transient hover styles from navigation.
   await page.mouse.move(0, 0);
-  const options = { fullPage: true, animations: 'disabled', caret: 'hide' };
+  const options = { fullPage: true, animations: 'disabled', caret: 'hide', style: screenshotStyle };
   const region = selector ? page.locator(selector) : null;
   const bounds = await region?.boundingBox();
   // Isolate the region from differences in its page position and backdrop.
@@ -87,8 +87,12 @@ async function compare(page, reference, label, testInfo, selector) {
       buttons.map(button => button.getBoundingClientRect().height)
     );
     expect(heights.every(height => height === 40)).toBe(true);
-    const actual = await stableScreenshot(page, selector);
-    const expected = await stableScreenshot(reference, selector);
+    // The compact progress and book actions intentionally differ from the historical home screen.
+    const screenshotStyle = ['home', 'book editor'].includes(label)
+      ? '#home .stats, #home .home-progress, #books { display: none !important; }'
+      : undefined;
+    const actual = await stableScreenshot(page, selector, screenshotStyle);
+    const expected = await stableScreenshot(reference, selector, screenshotStyle);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });
     await testInfo.attach(label + ' (v0.4.18)', { body: expected, contentType: 'image/png' });
     expect.soft(await matchesPixels(page, actual, expected), label + ' must match v0.4.18').toBe(true);
@@ -126,23 +130,8 @@ for (const theme of ['light', 'dark']) {
           .brand small { letter-spacing: 0.5px; }
           .topright .smallbtn { padding-inline: 8px; }
         }
-        .home-progress { display: grid; justify-items: start; align-items: center; gap: 12px 16px; margin: 16px 0 25px; }
-        .home-progress .stats { justify-self: stretch; margin: 0; }
-        #homeBackup { justify-self: stretch; line-height: 1.3; }
-        @media (min-width: 700px) {
-          .home-progress { grid-template-columns: minmax(0, 3fr) minmax(175px, 1fr); }
-          #homeBackup { align-self: stretch; }
-        }
       ` });
       await page.goto('/');
-      const backupButton = await page.locator('#homeBackup').evaluate(button => button.outerHTML);
-      await reference.locator('#home .stats').evaluate((stats, markup) => {
-        const progress = document.createElement('div');
-        progress.className = 'home-progress';
-        stats.before(progress);
-        progress.append(stats);
-        progress.insertAdjacentHTML('beforeend', markup);
-      }, backupButton);
       const tagline = await page.locator('#brandTagline').textContent();
       await reference.locator('.brand small').evaluate((element, text) => {
         element.textContent = text;
