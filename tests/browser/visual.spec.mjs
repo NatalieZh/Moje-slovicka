@@ -128,7 +128,11 @@ for (const theme of ['light', 'dark']) {
         }
         .home-progress { display: grid; justify-items: start; align-items: center; gap: 12px 16px; margin: 16px 0 25px; }
         .home-progress .stats { justify-self: stretch; margin: 0; }
-        @media (min-width: 700px) { .home-progress { grid-template-columns: minmax(0, 1fr) auto; } }
+        #homeBackup { justify-self: stretch; line-height: 1.3; }
+        @media (min-width: 700px) {
+          .home-progress { grid-template-columns: minmax(0, 3fr) minmax(175px, 1fr); }
+          #homeBackup { align-self: stretch; }
+        }
       ` });
       await page.goto('/');
       const backupButton = await page.locator('#homeBackup').evaluate(button => button.outerHTML);
