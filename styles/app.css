@@ -58,9 +58,14 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   margin: 0;
 }
 
+.home-progress .stat {
+  padding-block: 7px;
+}
+
 #homeBackup {
   justify-self: stretch;
   line-height: 1.3;
+  padding-block: 8px;
 }
 
 @media (min-width: 700px) {
@@ -69,6 +74,69 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   }
 
   #homeBackup { align-self: stretch; }
+}
+
+#books .book {
+  gap: 0;
+  padding: 0;
+  cursor: default;
+}
+
+#books .book-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 13px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  transform: none;
+}
+
+.book-details {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-details .count,
+.book-details .progress {
+  display: block;
+}
+
+.book-link:hover strong {
+  text-decoration: underline;
+}
+
+.book-study {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-right: 13px;
+  width: 69px;
+  height: 69px;
+  padding: 5px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.book-study:not(:disabled):hover {
+  background: #255448;
+}
+
+.book-study:disabled {
+  background: var(--soft);
+  color: var(--muted);
+  cursor: default;
 }
 
 .word-thumbnail {

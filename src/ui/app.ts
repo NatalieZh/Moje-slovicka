@@ -31,10 +31,10 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   const study = new StudyScreen(ui), help = new HelpScreen(ui), editor = new CardEditor(ui), books = new BookEditor(ui);
   let restoring = false;
   function render(): void { home.render(); dictionary.render(); study.render(); add.updateTargetNotice(); }
-  function navigate(page: Page): void {
+  function navigate(page: Page, studyBook?: { id: string; reviewKnown: boolean }): void {
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === page));
     document.querySelectorAll<HTMLElement>('.nav button').forEach(node => node.classList.toggle('active', node.dataset.p === page));
-    if (page === 'study') study.reset();
+    if (page === 'study') study.reset(studyBook);
     render(); window.scrollTo(0, 0);
   }
   async function load(): Promise<void> {
@@ -86,6 +86,10 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     closeModal: () => editor.close(), saveCard: submit(copy.savingCard, () => editor.save()),
     deleteCard: busy(copy.deletingCard, () => editor.delete()),
     openBook: source => { home.openBook(Number(source.dataset.bookIndex)); dictionary.render(); },
+    studyBook: source => {
+      navigate('study', { id: source.dataset.bookId!, reviewKnown: source.dataset.reviewKnown === 'true' });
+      element('studyFace').focus({ preventScroll: true });
+    },
     openBookEditor: () => books.open(), closeBookEditor: () => books.close(), resetBookForm: () => books.reset(),
     editBook: source => books.edit(Number(source.dataset.bookEdit)),
     removeCover: source => books.removeCover(source),

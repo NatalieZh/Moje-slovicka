@@ -14,8 +14,9 @@ export class StudyScreen {
   private reviewingKnown = false;
   private readonly reviewedKnown = new Set<string>();
   constructor(private readonly ui: UiContext) { hideBrokenIllustrations(element('studyFace')); }
-  reset(): void {
-    this.reviewingKnown = false;
+  reset(book?: { id: string; reviewKnown: boolean }): void {
+    if (book) this.bookId = book.id;
+    this.reviewingKnown = book?.reviewKnown ?? false;
     this.restartQueue();
   }
   private restartQueue(): void {
@@ -37,7 +38,7 @@ export class StudyScreen {
     const snapshot = this.ui.snapshot();
     const { books = [], cards } = snapshot.languages[snapshot.activeLanguage];
     const book = this.bookId && books.find(book => book.id === this.bookId);
-    return book ? cards.filter(card => cardBookTitle(card, books) === book.title) : cards;
+    return book ? cards.filter(card => (cardBookTitle(card, books) || copy.noBook) === book.title) : cards;
   }
   private cardsToReview(cards = this.cardsInScope()) {
     return this.reviewingKnown

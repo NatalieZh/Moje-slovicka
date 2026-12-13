@@ -11,7 +11,7 @@ export const pageText = {
   "startStudy": "Начать повторение →",
   "totalWords": "Всего слов",
   "learningWords": "Изучаю",
-  "knownWords": "Знакомые",
+  "knownWords": "Знаю",
   "homeBackupFirstLine": "Сохранить",
   "homeBackupSecondLine": "слова и прогресс",
   "booksTitle": "Книги",

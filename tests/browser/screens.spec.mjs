@@ -108,6 +108,50 @@ test('study filters by book and removes remembered cards from the review queue',
   await expect(position).toHaveText('Все слова уже знакомы');
 });
 
+test('home book actions open the correct queue and follow book progress', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const data = snapshot.languages.cs;
+  const title = 'Další kniha';
+  data.books.push({ id: 'book-2', title }, { id: 'empty', title: 'Prázdná kniha' });
+  data.cards.push({ id: 'forest', word: 'les', translation: 'лес', context: 'Vidím les.', book: title });
+  await seed(context, snapshot);
+  await page.goto('/');
+
+  const learn = page.getByRole('button', { name: `Учить: ${title}`, exact: true });
+  const review = page.getByRole('button', { name: `Повторить: ${title}`, exact: true });
+  const face = page.locator('#studyFace');
+  const home = page.locator('[data-p=home]');
+  const filter = page.locator('#studyBookFilter');
+  const row = page.locator('#books .book').filter({ has: learn });
+  await expect(page.locator('#known + span')).toHaveText('Знаю');
+  const statsBox = await page.locator('#home .stats').boundingBox();
+  const backupBox = await page.locator('#homeBackup').boundingBox();
+  expect(statsBox.height).toBeLessThan(75);
+  expect(backupBox.height).toBeLessThanOrEqual(statsBox.height);
+  await expect(row.locator('.count')).toHaveText('Всего слов: 1 · Знаю: 0');
+  await expect(page.getByRole('button', { name: 'Учить: Prázdná kniha', exact: true })).toBeDisabled();
+  const bookBox = await row.locator('.book-link').boundingBox();
+  const learnBox = await learn.boundingBox();
+  const iconBox = await learn.locator('svg').boundingBox();
+  const captionBox = await learn.locator('span').boundingBox();
+  expect(learnBox.x).toBeGreaterThanOrEqual(bookBox.x + bookBox.width);
+  expect(learnBox.width).toBe(learnBox.height);
+  expect(iconBox.y + iconBox.height).toBeLessThan(captionBox.y);
+
+  await learn.click();
+  await expect(filter).toHaveValue('book-2');
+  await expect(face).toBeFocused();
+  await expect(face.locator('h2')).toHaveText('les');
+  await expect(page.locator('#studyLabel')).toHaveText('Карточка 1 из 1');
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await home.click();
+  await expect(page.locator('#books .book').filter({ has: review }).locator('.count')).toHaveText('Всего слов: 1 · Знаю: 1');
+  await review.click();
+  await expect(filter).toHaveValue('book-2');
+  await expect(face.locator('h2')).toHaveText('les');
+  await expect(page.locator('#studyLabel')).toHaveText('Знакомые слова · карточка 1 из 1');
+});
+
 test('known review respects the book and returns forgotten cards to learning', async ({ page, context }) => {
   const snapshot = vocabulary();
   const data = snapshot.languages.cs;
