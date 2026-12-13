@@ -30,8 +30,16 @@ test('a downloaded backup restores both dictionaries and every review in a fresh
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await page.locator('[data-p=home]').click();
 
+  const save = page.getByRole('button', { name: 'Сохранить слова и прогресс', exact: true });
+  expect(await save.innerText()).toBe('Сохранить\nслова и прогресс');
+  if (page.viewportSize().width >= 700) {
+    const counters = await page.locator('#home .stats').boundingBox();
+    const button = await save.boundingBox();
+    expect(button.height).toBeCloseTo(counters.height, 0);
+    expect(button.y).toBeCloseTo(counters.y, 0);
+  }
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Сохранить слова и прогресс', exact: true }).click();
+  await save.click();
   const download = await downloadEvent;
   const bytes = await readFile(await download.path());
   const exported = JSON.parse(bytes.toString('utf8'));

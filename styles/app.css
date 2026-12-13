@@ -58,10 +58,17 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   margin: 0;
 }
 
+#homeBackup {
+  justify-self: stretch;
+  line-height: 1.3;
+}
+
 @media (min-width: 700px) {
   .home-progress {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 3fr) minmax(175px, 1fr);
   }
+
+  #homeBackup { align-self: stretch; }
 }
 
 .word-thumbnail {
