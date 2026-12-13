@@ -50,7 +50,12 @@ test('book navigation, Czech sorting, filters, keyboard study and language switc
   await expect(page.locator('#library')).toBeVisible();
   await expect(page.locator('#bookFilter')).toHaveValue('Testovací kniha');
   await expect(page.locator('#wordList strong')).toHaveText('ten kotec');
-  await page.locator('#bookFilter').selectOption('');
+  await page.locator('#search').fill('вольера');
+  await page.locator('[data-p=home]').click();
+  await page.locator('#home .sectionhead button').click();
+  await expect(page.locator('#library')).toBeVisible();
+  await expect(page.locator('#bookFilter')).toHaveValue('');
+  await expect(page.locator('#search')).toHaveValue('');
   await expect(page.locator('#wordList strong')).toHaveText(['ten kotec', 'se nedal']);
   await page.locator('#sortOrder').selectOption('desc');
   await expect(page.locator('#wordList strong')).toHaveText(['se nedal', 'ten kotec']);

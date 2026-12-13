@@ -4,7 +4,7 @@ import { VocabularyApplication } from '../application/vocabulary-application.js'
 import { validateSnapshot } from '../domain/snapshot.js';
 import type { ThemePreference } from '../infrastructure/theme-preference.js';
 import { runWithActivity, paintActivity } from './activity.js';
-import { element, bindActions, download, errorMessage, type Action } from './dom.js';
+import { element, field, bindActions, download, errorMessage, type Action } from './dom.js';
 import type { UiContext, Page } from './context.js';
 import { HomeScreen } from './screens/home.js';
 import { DictionaryScreen } from './screens/dictionary.js';
@@ -89,6 +89,11 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     runWithActivity(message, action, (event as SubmitEvent).submitter || source.querySelector<HTMLElement>('button[type=submit]'));
   const actions: Record<string, Action> = {
     showPage: source => navigate(source.dataset.page as Page),
+    openAllWords: () => {
+      field('bookFilter').value = '';
+      field('search').value = '';
+      navigate('library');
+    },
     changeLanguage: busy(copy.savingLanguage, async () => {
       const language = nextLearningLanguage(application.snapshot.activeLanguage);
       if (await ui.commit(() => application.commands.changeLanguage(language))) { study.reset(); study.render(); }
