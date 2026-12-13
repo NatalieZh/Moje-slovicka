@@ -15,7 +15,7 @@ test('repository subpath loads the app, preserves edits on reload, and downloads
   for (const screen of ['library', 'import', 'study', 'help', 'home']) {
     await page.locator('[data-p=' + screen + ']').click();
     await expect(page.locator('#' + screen)).toBeVisible();
-    expect(page.url()).toBe(baseURL);
+    await expect(page).toHaveURL(screen === 'home' ? baseURL : `${baseURL}#/${screen}`);
   }
   await page.locator('[data-p=library]').click();
   await page.locator('[data-edit=card-1]').click();
