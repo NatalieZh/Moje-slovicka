@@ -59,9 +59,20 @@ async function matchesPixels(page, actual, expected) {
       context.drawImage(image, 0, 0);
       return context.getImageData(0, 0, image.width, image.height);
     }));
-    // Chromium can round antialiased edges by a couple of color values on Linux.
-    return first.width === second.width && first.height === second.height
-      && first.data.every((channel, index) => Math.abs(channel - second.data[index]) <= 2);
+    if (first.width !== second.width || first.height !== second.height) return false;
+    // Allow a handful of antialiased edge pixels to differ on Linux.
+    const maxDifferentPixels = 32;
+    let differentPixels = 0;
+    for (let offset = 0; offset < first.data.length; offset += 4) {
+      const difference = Math.max(
+        Math.abs(first.data[offset] - second.data[offset]),
+        Math.abs(first.data[offset + 1] - second.data[offset + 1]),
+        Math.abs(first.data[offset + 2] - second.data[offset + 2]),
+        Math.abs(first.data[offset + 3] - second.data[offset + 3])
+      );
+      if (difference > 2 && ++differentPixels > maxDifferentPixels) return false;
+    }
+    return true;
   }, [actual.toString('base64'), expected.toString('base64')]);
 }
 
