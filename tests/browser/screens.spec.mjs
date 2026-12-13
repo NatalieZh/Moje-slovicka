@@ -9,6 +9,34 @@ async function seed(context, snapshot = vocabulary()) {
 }
 async function stored(page) { return page.evaluate(() => JSON.parse(localStorage.getItem('moje-slovicka-v02'))); }
 
+test('browser history follows section navigation and direct links', async ({ page }) => {
+  await page.goto('/');
+  for (const section of ['library', 'study', 'import']) {
+    await page.locator(`[data-p=${section}]`).click();
+    await expect(page.locator(`#${section}`)).toBeVisible();
+  }
+  for (const section of ['study', 'library', 'home']) {
+    await page.goBack();
+    await expect(page.locator(`#${section}`)).toBeVisible();
+    await expect(page.locator(`[data-p=${section}]`)).toHaveClass('active');
+  }
+  await page.goForward();
+  await expect(page.locator('#library')).toBeVisible();
+
+  await page.goto('/?previous');
+  await page.goto('/#/library');
+  await expect(page.locator('#library')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?previous$/);
+  await expect(page.locator('#home')).toBeVisible();
+
+  await page.goto('/#/library');
+  await page.locator('[data-p=home]').click();
+  await expect(page.locator('#home')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#library')).toBeVisible();
+});
+
 test('book navigation, Czech sorting, filters, keyboard study and language switching retain behavior', async ({ page, context }) => {
   const snapshot = vocabulary();
   snapshot.languages.cs.cards[0].reviews[0].remembered = false;

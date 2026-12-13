@@ -15,6 +15,13 @@ import { CardEditor } from './card-editor.js';
 import { BookEditor } from './book-editor.js';
 import { showRecovery, closeRecovery } from './recovery.js';
 
+const pages: readonly Page[] = ['home', 'library', 'import', 'study', 'help'];
+type StudyBook = { id: string; reviewKnown: boolean };
+
+function pageFromUrl(): Page {
+  return pages.find(page => window.location.hash === `#/${page}`) ?? 'home';
+}
+
 export function mountApp(application: VocabularyApplication, theme: ThemePreference): void {
   const ui: UiContext = {
     snapshot: () => application.snapshot,
@@ -31,9 +38,18 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   const study = new StudyScreen(ui), help = new HelpScreen(ui), editor = new CardEditor(ui), books = new BookEditor(ui);
   let restoring = false;
   function render(): void { home.render(); dictionary.render(); study.render(); add.updateTargetNotice(); }
-  function navigate(page: Page, studyBook?: { id: string; reviewKnown: boolean }): void {
+  let currentPage = pageFromUrl();
+  function showPage(page: Page): void {
+    currentPage = page;
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === page));
     document.querySelectorAll<HTMLElement>('.nav button').forEach(node => node.classList.toggle('active', node.dataset.p === page));
+  }
+  function navigate(page: Page, studyBook?: StudyBook): void {
+    const url = new URL(window.location.href);
+    url.hash = page === 'home' ? '' : `/${page}`;
+    if (page !== currentPage) window.history.pushState({ studyBook }, '', url);
+    else if (page === 'study') window.history.replaceState({ studyBook }, '', url);
+    showPage(page);
     if (page === 'study') study.reset(studyBook);
     render(); window.scrollTo(0, 0);
   }
@@ -121,6 +137,14 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     restoreBackup: source => restore(source as HTMLInputElement)
   };
   bindActions(document, actions);
+  showPage(currentPage);
+  window.addEventListener('popstate', event => {
+    const page = pageFromUrl();
+    showPage(page);
+    if (page === 'study') study.reset(event.state?.studyBook);
+    render();
+    window.scrollTo(0, 0);
+  });
   element('studyFace').addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); study.flip(); }
   });
