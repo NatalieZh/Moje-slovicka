@@ -35,6 +35,13 @@ test('browser history follows section navigation and direct links', async ({ pag
   await expect(page.locator('#home')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#library')).toBeVisible();
+
+  await page.locator('.nav [data-p=import]').focus();
+  await page.keyboard.press('Tab');
+  const studyTab = page.locator('.nav [data-p=study]');
+  await expect(studyTab).toBeFocused();
+  await expect(studyTab).toHaveCSS('outline-style', 'none');
+  expect(await studyTab.evaluate(button => getComputedStyle(button, '::after').borderBottomWidth)).toBe('2px');
 });
 
 test('book navigation, Czech sorting, filters, keyboard study and language switching retain behavior', async ({ page, context }) => {
@@ -89,19 +96,21 @@ test('study filters by book and removes remembered cards from the review queue',
   );
   await seed(context, snapshot);
   await page.goto('/');
-  await expect(page.locator('#known')).toHaveText('2');
-  await expect(page.locator('#learning')).toHaveText('4');
+  await expect(page.locator('#homeKnownForward')).toHaveText('2 из 6');
+  await expect(page.locator('#homeKnownReverse')).toHaveText('0 из 6');
   await page.locator('[data-p=study]').click();
 
   const filter = page.getByLabel('Книга для повторения');
   const headingBox = await page.getByRole('heading', { name: 'Карточки', exact: true }).boundingBox();
+  const directionBox = await page.getByRole('button', { name: /CZ → RU/ }).boundingBox();
   const filterBox = await filter.boundingBox();
+  expect(directionBox.y).toBeGreaterThan(headingBox.y + headingBox.height);
   if (page.viewportSize().width >= 700) {
-    expect(filterBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
-    expect(filterBox.y + filterBox.height).toBeCloseTo(headingBox.y + headingBox.height, 0);
+    expect(filterBox.x).toBeGreaterThan(directionBox.x + directionBox.width);
+    expect(filterBox.y).toBeCloseTo(directionBox.y, 0);
   } else {
-    expect(filterBox.x).toBe(headingBox.x);
-    expect(filterBox.y).toBeGreaterThan(headingBox.y + headingBox.height);
+    expect(filterBox.x).toBe(directionBox.x);
+    expect(filterBox.y).toBeGreaterThan(directionBox.y + directionBox.height);
   }
   const position = page.locator('#studyLabel');
   const face = page.locator('#studyFace');
@@ -141,7 +150,58 @@ test('study filters by book and removes remembered cards from the review queue',
   await expect(position).toHaveText('Все слова уже знакомы');
 });
 
-test('home book actions open the correct queue and follow book progress', async ({ page, context }) => {
+test('Czech and Russian study directions keep independent queues and review history', async ({ page, context }) => {
+  const snapshot = vocabulary();
+  const original = snapshot.languages.cs.cards[0];
+  snapshot.languages.cs.cards.push({ id: 'forest', word: 'les', translation: 'лес', context: 'Vidím les.' });
+  await seed(context, snapshot);
+  await page.goto('/#/study');
+
+  const face = page.locator('#studyFace');
+  const forward = page.getByRole('button', { name: /CZ → RU/ });
+  const reverse = page.getByRole('button', { name: /RU → CZ/ });
+  await expect(forward).toHaveText('CZ → RU К изучению: 1');
+  await expect(reverse).toHaveText('RU → CZ К изучению: 2');
+  await expect(face.locator('h2')).toHaveText('les');
+
+  const book = page.getByLabel('Книга для повторения');
+  await book.selectOption({ label: original.book });
+  await expect(forward).toHaveText('CZ → RU К изучению: 0');
+  await expect(reverse).toHaveText('RU → CZ К изучению: 1');
+  await reverse.click();
+  await expect(reverse).toHaveAttribute('aria-pressed', 'true');
+  await expect(face.locator('h2')).toHaveText(original.translation);
+  await expect(face).not.toContainText(original.word);
+  await expect(face.locator('blockquote')).toHaveCount(0);
+  await face.press('Enter');
+  await expect(face.locator('h2')).toHaveText(original.word);
+  await expect(face.locator('blockquote')).toHaveText(original.context);
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await expect(reverse).toHaveText('RU → CZ К изучению: 0');
+  const { reverseReview, ...forwardCard } = (await stored(page)).languages.cs.cards[0];
+  expect(forwardCard).toEqual(original);
+  expect(reverseReview).toMatchObject({ known: 1, reviews: [{ remembered: true }] });
+
+  await page.reload();
+  await expect(forward).toHaveAttribute('aria-pressed', 'true');
+  await book.selectOption({ label: original.book });
+  await forward.click();
+  await page.getByRole('button', { name: 'Повторить знакомые', exact: true }).click();
+  await expect(face.locator('h2')).toHaveText(original.word);
+  await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
+  await expect(forward).toHaveText('CZ → RU К изучению: 1');
+  await expect(reverse).toHaveText('RU → CZ К изучению: 0');
+  expect((await stored(page)).languages.cs.cards[0].reverseReview).toEqual(reverseReview);
+
+  await reverse.click();
+  await expect(face).toBeHidden();
+  await page.getByRole('button', { name: 'Повторить знакомые', exact: true }).click();
+  await expect(face.locator('h2')).toHaveText(original.translation);
+  await page.locator('#langBtn').click();
+  await expect(reverse).toBeHidden();
+});
+
+test('home shows progress per direction and opens study for the selected book', async ({ page, context }) => {
   const snapshot = vocabulary();
   const data = snapshot.languages.cs;
   const title = 'Další kniha';
@@ -150,39 +210,70 @@ test('home book actions open the correct queue and follow book progress', async 
   await seed(context, snapshot);
   await page.goto('/');
 
-  const learn = page.getByRole('button', { name: `Учить: ${title}`, exact: true });
-  const review = page.getByRole('button', { name: `Повторить: ${title}`, exact: true });
+  const study = page.getByRole('button', { name: `Карточки: ${title}`, exact: true });
   const face = page.locator('#studyFace');
   const home = page.locator('[data-p=home]');
   const filter = page.locator('#studyBookFilter');
-  const row = page.locator('#books .book').filter({ has: learn });
-  await expect(page.locator('#known + span')).toHaveText('Знаю');
-  const statsBox = await page.locator('#home .stats').boundingBox();
-  const backupBox = await page.locator('#homeBackup').boundingBox();
-  expect(statsBox.height).toBeLessThan(75);
-  expect(backupBox.height).toBeLessThanOrEqual(statsBox.height);
-  await expect(row.locator('.count')).toHaveText('Всего слов: 1 · Знаю: 0');
-  await expect(page.getByRole('button', { name: 'Учить: Prázdná kniha', exact: true })).toBeDisabled();
+  const row = page.locator('#books .book').filter({ has: study });
+  const directionCounts = row.locator('.book-direction-progress .count');
+  const directionFills = row.locator('.book-direction-progress .progress > span');
+  const knownSummary = page.getByRole('group', { name: 'Знаю' });
+  const homeForward = page.locator('#homeKnownForward');
+  const homeReverse = page.locator('#homeKnownReverse');
+  await expect(knownSummary).toBeVisible();
+  await expect(homeForward).toHaveText('1 из 2');
+  await expect(homeReverse).toHaveText('0 из 2');
+  const totalBox = await page.locator('#total').boundingBox();
+  expect((await homeForward.boundingBox()).y).toBeCloseTo(totalBox.y, 0);
+  expect((await homeReverse.boundingBox()).y).toBeCloseTo(totalBox.y, 0);
+  const wordTotal = row.getByText('Всего слов: 1', { exact: true });
+  await expect(wordTotal).toBeVisible();
+  if (page.viewportSize().width >= 700) {
+    const titleBox = await row.getByText(title, { exact: true }).boundingBox();
+    const wordTotalBox = await wordTotal.boundingBox();
+    expect(wordTotalBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+    expect(wordTotalBox.y).toBeLessThan(titleBox.y + titleBox.height);
+  }
+  await expect(directionCounts).toHaveText(['CZ → RU · 0 из 1', 'RU → CZ · 0 из 1']);
+  await expect(page.getByRole('button', { name: 'Карточки: Prázdná kniha', exact: true })).toBeDisabled();
   const bookBox = await row.locator('.book-link').boundingBox();
-  const learnBox = await learn.boundingBox();
-  const iconBox = await learn.locator('svg').boundingBox();
-  const captionBox = await learn.locator('span').boundingBox();
-  expect(learnBox.x).toBeGreaterThanOrEqual(bookBox.x + bookBox.width);
-  expect(learnBox.width).toBe(learnBox.height);
+  const studyBox = await study.boundingBox();
+  const iconBox = await study.locator('svg').boundingBox();
+  const captionBox = await study.locator('span').boundingBox();
+  expect(studyBox.x).toBeGreaterThanOrEqual(bookBox.x + bookBox.width);
+  expect(studyBox.width).toBe(studyBox.height);
   expect(iconBox.y + iconBox.height).toBeLessThan(captionBox.y);
 
-  await learn.click();
+  await study.click();
   await expect(filter).toHaveValue('book-2');
   await expect(face).toBeFocused();
   await expect(face.locator('h2')).toHaveText('les');
   await expect(page.locator('#studyLabel')).toHaveText('Карточка 1 из 1');
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await home.click();
-  await expect(page.locator('#books .book').filter({ has: review }).locator('.count')).toHaveText('Всего слов: 1 · Знаю: 1');
-  await review.click();
+  await expect(directionCounts).toHaveText(['CZ → RU · 1 из 1', 'RU → CZ · 0 из 1']);
+  await expect(homeForward).toHaveText('2 из 2');
+  await expect(homeReverse).toHaveText('0 из 2');
+  await expect(directionFills.first()).toHaveAttribute('style', 'width:100%');
+  await expect(directionFills.last()).toHaveAttribute('style', 'width:0%');
+  await study.click();
   await expect(filter).toHaveValue('book-2');
-  await expect(face.locator('h2')).toHaveText('les');
-  await expect(page.locator('#studyLabel')).toHaveText('Знакомые слова · карточка 1 из 1');
+  await expect(filter).toBeFocused();
+  await expect(page.locator('#studyLabel')).toHaveText('Все слова из этой книги уже знакомы');
+  await page.getByRole('button', { name: /RU → CZ/ }).click();
+  await expect(filter).toHaveValue('book-2');
+  await expect(face.locator('h2')).toHaveText('лес');
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await home.click();
+  await expect(directionCounts).toHaveText(['CZ → RU · 1 из 1', 'RU → CZ · 1 из 1']);
+  await expect(directionFills.last()).toHaveAttribute('style', 'width:100%');
+  await expect(homeForward).toHaveText('2 из 2');
+  await expect(homeReverse).toHaveText('1 из 2');
+
+  await page.locator('#langBtn').click();
+  await expect(knownSummary).toBeHidden();
+  await expect(page.locator('#known')).toBeVisible();
+  await expect(page.locator('#learning')).toHaveText('0');
 });
 
 test('known review respects the book and returns forgotten cards to learning', async ({ page, context }) => {

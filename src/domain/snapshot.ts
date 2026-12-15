@@ -8,7 +8,13 @@ export interface ReviewEvent {
   [field: string]: unknown;
 }
 
-export interface Card {
+export interface ReviewProgress {
+  known?: number;
+  missed?: number;
+  reviews?: ReviewEvent[];
+}
+
+export interface Card extends ReviewProgress {
   id: string;
   word: string;
   translation: string;
@@ -19,9 +25,7 @@ export interface Card {
   book?: string;
   note?: string;
   image?: string;
-  known?: number;
-  missed?: number;
-  reviews?: ReviewEvent[];
+  reverseReview?: ReviewProgress;
   [field: string]: unknown;
 }
 
@@ -68,6 +72,21 @@ export function validateCardContent(value: unknown, path: string): asserts value
   }
 }
 
+function validateReviewProgress(value: Record<string, unknown>, path: string): void {
+  for (const field of ['known', 'missed']) {
+    const count = value[field];
+    requireValue(count === undefined || (typeof count === 'number' && Number.isFinite(count) && count >= 0), path + '.' + field);
+  }
+  if (value.reviews !== undefined) {
+    requireValue(Array.isArray(value.reviews), path + '.reviews');
+    value.reviews.forEach((review, index) => {
+      requireValue(record(review) && typeof review.time === 'string' &&
+        Number.isFinite(Date.parse(review.time)) && typeof review.remembered === 'boolean',
+      `${path}.reviews[${index}]`);
+    });
+  }
+}
+
 // Validate without normalizing, stripping unknown fields or recomputing progress.
 export function validateSnapshot(value: unknown): asserts value is VocabularySnapshot {
   requireValue(record(value), 'snapshot');
@@ -84,17 +103,11 @@ export function validateSnapshot(value: unknown): asserts value is VocabularySna
       validateCardContent(card, item);
       requireValue(nonempty(card.id) && !ids.has(card.id), item + '.id');
       ids.add(card.id);
-      for (const field of ['known', 'missed']) {
-        const count = card[field];
-        requireValue(count === undefined || (typeof count === 'number' && Number.isFinite(count) && count >= 0), item + '.' + field);
-      }
-      if (card.reviews !== undefined) {
-        requireValue(Array.isArray(card.reviews), item + '.reviews');
-        card.reviews.forEach((review, reviewIndex) => {
-          requireValue(record(review) && typeof review.time === 'string' &&
-            Number.isFinite(Date.parse(review.time)) && typeof review.remembered === 'boolean',
-          `${item}.reviews[${reviewIndex}]`);
-        });
+      validateReviewProgress(card, item);
+      if (card.reverseReview !== undefined) {
+        const path = item + '.reverseReview';
+        requireValue(record(card.reverseReview), path);
+        validateReviewProgress(card.reverseReview, path);
       }
     });
     if (data.books !== undefined) {

@@ -109,7 +109,8 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     openBook: source => { home.openBook(Number(source.dataset.bookIndex)); dictionary.render(); },
     studyBook: source => {
       navigate('study', { id: source.dataset.bookId!, reviewKnown: source.dataset.reviewKnown === 'true' });
-      element('studyFace').focus({ preventScroll: true });
+      const focusTarget = element('studyArea').classList.contains('hidden') ? 'studyBookFilter' : 'studyFace';
+      element(focusTarget).focus({ preventScroll: true });
     },
     openBookEditor: () => books.open(), closeBookEditor: () => books.close(), resetBookForm: () => books.reset(),
     editBook: source => books.edit(Number(source.dataset.bookEdit)),
@@ -118,6 +119,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     saveBook: submit(copy.savingBook, () => books.save()),
     renderLibrary: () => dictionary.render(), flip: () => study.flip(), editCurrent: () => study.editCurrent(),
     selectStudyBook: source => study.selectBook((source as HTMLSelectElement).value),
+    selectStudyDirection: source => study.selectDirection(source.dataset.studyDirection === 'reverse' ? 'reverse' : 'forward'),
     toggleStudyMode: () => study.toggleReviewMode(),
     rate: source => runWithActivity(copy.savingReview, () => study.rate(source.dataset.remembered === 'true'), source),
     showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(copy.preparingExample, () => help.downloadExample()),

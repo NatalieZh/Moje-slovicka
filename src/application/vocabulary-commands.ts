@@ -1,4 +1,5 @@
 import { deleteBook, ensureBooks, saveBook, type BookFields } from '../domain/books.js';
+import type { StudyDirection } from '../domain/review-status.js';
 import type { Book, Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { VocabularySession } from './vocabulary-session.js';
 import { applyImportPlan, type ImportPreview, type ImportCounts } from './import-plan.js';
@@ -38,13 +39,14 @@ export class VocabularyCommands {
     return this.update(draft => deleteBook(draft.languages[language], id));
   }
 
-  recordReview(language: LearningLanguage, id: string, remembered: boolean): Promise<VocabularySnapshot> {
+  recordReview(language: LearningLanguage, id: string, remembered: boolean, direction: StudyDirection = 'forward'): Promise<VocabularySnapshot> {
     return this.update(draft => {
       const card = draft.languages[language].cards.find(card => card.id === id);
       if (!card) return;
+      const progress = direction === 'reverse' ? (card.reverseReview ??= {}) : card;
       const counter = remembered ? 'known' : 'missed';
-      card[counter] = (card[counter] || 0) + 1;
-      (card.reviews ??= []).push({ time: new Date().toISOString(), remembered });
+      progress[counter] = (progress[counter] ?? 0) + 1;
+      (progress.reviews ??= []).push({ time: new Date().toISOString(), remembered });
     });
   }
 
