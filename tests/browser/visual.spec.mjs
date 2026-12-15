@@ -87,10 +87,12 @@ async function compare(page, reference, label, testInfo, selector) {
       buttons.map(button => button.getBoundingClientRect().height)
     );
     expect(heights.every(height => height === 40)).toBe(true);
+    // The Learn icon artwork intentionally differs from the historical reference.
+    let screenshotStyle = '.nav [data-p="study"] svg { visibility: hidden !important; }';
     // The compact progress and book actions intentionally differ from the historical home screen.
-    const screenshotStyle = ['home', 'book editor'].includes(label)
-      ? '#home .stats, #home .home-progress, #books { display: none !important; }'
-      : undefined;
+    if (['home', 'book editor'].includes(label)) {
+      screenshotStyle += ' #home .stats, #home .home-progress, #books { display: none !important; }';
+    }
     const actual = await stableScreenshot(page, selector, screenshotStyle);
     const expected = await stableScreenshot(reference, selector, screenshotStyle);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });
