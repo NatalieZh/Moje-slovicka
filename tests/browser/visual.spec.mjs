@@ -170,7 +170,7 @@ for (const theme of ['light', 'dark']) {
           await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
         }
         if (screen === 'help') {
-          const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть перевод.', { exact: false }).textContent();
+          const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть ответ.', { exact: false }).textContent();
           await reference.getByText('Для просмотра перевода нужно открыть карточку.', { exact: false })
             .evaluate((paragraph, text) => { paragraph.textContent = text; }, instructions);
         }

@@ -1,5 +1,7 @@
-import type { Card } from './snapshot.js';
+import type { ReviewProgress } from './snapshot.js';
 
-export function isRemembered(card: Card): boolean {
-  return card.reviews?.at(-1)?.remembered ?? ((card.known ?? 0) > 0);
+export type StudyDirection = 'forward' | 'reverse';
+
+export function isRemembered(progress?: ReviewProgress): boolean {
+  return progress?.reviews?.at(-1)?.remembered ?? ((progress?.known ?? 0) > 0);
 }

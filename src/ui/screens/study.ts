@@ -2,7 +2,7 @@ import { copy } from '../../locales/index.js';
 import { cardBookTitle } from '../../domain/books.js';
 import type { LearningLanguage } from '../../domain/learning-languages.js';
 import { imageStatus } from '../../domain/media.js';
-import { isRemembered } from '../../domain/review-status.js';
+import { isRemembered, type StudyDirection } from '../../domain/review-status.js';
 import type { UiContext } from '../context.js';
 import { hideBrokenIllustrations, renderCardIllustration } from '../card-illustration.js';
 import { element, escapeHtml } from '../dom.js';
@@ -11,11 +11,13 @@ export class StudyScreen {
   private flipped = false;
   private bookId = '';
   private language?: LearningLanguage;
+  private direction: StudyDirection = 'forward';
   private reviewingKnown = false;
   private readonly reviewedKnown = new Set<string>();
   constructor(private readonly ui: UiContext) { hideBrokenIllustrations(element('studyFace')); }
   reset(book?: { id: string; reviewKnown: boolean }): void {
     if (book) this.bookId = book.id;
+    this.direction = 'forward';
     this.reviewingKnown = book?.reviewKnown ?? false;
     this.restartQueue();
   }
@@ -26,6 +28,13 @@ export class StudyScreen {
   }
   selectBook(id: string): void {
     this.bookId = id;
+    this.restartQueue();
+    this.render();
+  }
+  selectDirection(direction: StudyDirection): void {
+    if (this.language !== 'cs' || this.direction === direction) return;
+    this.direction = direction;
+    this.reviewingKnown = false;
     this.restartQueue();
     this.render();
   }
@@ -41,9 +50,11 @@ export class StudyScreen {
     return book ? cards.filter(card => (cardBookTitle(card, books) || copy.noBook) === book.title) : cards;
   }
   private cardsToReview(cards = this.cardsInScope()) {
-    return this.reviewingKnown
-      ? cards.filter(card => isRemembered(card) && !this.reviewedKnown.has(card.id))
-      : cards.filter(card => !isRemembered(card));
+    return cards.filter(card => {
+      const progress = this.direction === 'reverse' ? card.reverseReview : card;
+      const remembered = isRemembered(progress);
+      return this.reviewingKnown ? remembered && !this.reviewedKnown.has(card.id) : !remembered;
+    });
   }
   flip(): void { this.flipped = !this.flipped; this.render(); }
   editCurrent(): void { const cards = this.cardsToReview(), card = cards[this.index % cards.length]; if (card) this.ui.openCard(card.id); }
@@ -52,7 +63,8 @@ export class StudyScreen {
     const position = this.index % cards.length;
     const { activeLanguage } = this.ui.snapshot();
     const { id } = cards[position];
-    if (await this.ui.commit(() => this.ui.commands().recordReview(activeLanguage, id, remembered))) {
+    const direction = this.direction;
+    if (await this.ui.commit(() => this.ui.commands().recordReview(activeLanguage, id, remembered, direction))) {
       if (this.reviewingKnown) this.reviewedKnown.add(id);
       // When the reviewed card leaves the queue, its successor moves into the same position.
       this.index = remembered || this.reviewingKnown ? position : position + 1;
@@ -75,6 +87,15 @@ export class StudyScreen {
     element('studyModeBtn').textContent = this.reviewingKnown ? copy.backToLearning : copy.reviewKnownWords;
 
     const inScope = this.cardsInScope();
+    const directions = element<HTMLFieldSetElement>('studyDirections');
+    directions.classList.toggle('hidden', activeLanguage !== 'cs');
+    if (activeLanguage === 'cs') {
+      element('studyForwardDue').textContent = copy.studyDue(inScope.filter(card => !isRemembered(card)).length);
+      element('studyReverseDue').textContent = copy.studyDue(inScope.filter(card => !isRemembered(card.reverseReview)).length);
+      for (const button of directions.querySelectorAll<HTMLButtonElement>('[data-study-direction]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.studyDirection === this.direction));
+      }
+    }
     const cards = this.cardsToReview(inScope);
     const label = element('studyLabel');
     element('studyArea').classList.toggle('hidden', !cards.length);
@@ -99,8 +120,16 @@ export class StudyScreen {
     const illustration = this.flipped ? renderCardIllustration(card.image) : '';
     const unsupported = this.flipped && imageStatus(card.image, 'card') === 'unsupported'
       ? `<div class="notice">${copy.unsupportedImage}</div>` : '';
-    element('studyFace').innerHTML = this.flipped
-      ? `<div class="eyebrow">${copy.studyMeaning}</div>${illustration}${unsupported}<h2>${escapeHtml(card.translation)}</h2><div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div><small class="muted">${copy.studyFlipWord}</small>`
-      : `<div class="eyebrow">${copy.studyWordMeaning}</div><h2>${escapeHtml(card.word)}</h2><blockquote>${escapeHtml(card.context)}</blockquote><small class="muted">${copy.studyFlipTranslation}</small>`;
+    const reverse = this.direction === 'reverse';
+    const showWord = reverse === this.flipped;
+    const answerDetails = this.flipped
+      ? `<div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div>` : '';
+    const heading = showWord ? (reverse ? copy.studyWord : copy.studyWordMeaning) : copy.studyMeaning;
+    const prompt = showWord ? card.word : card.translation;
+    const context = showWord ? `<blockquote>${escapeHtml(card.context)}</blockquote>` : '';
+    const hint = reverse
+      ? (this.flipped ? copy.studyBackToTranslation : copy.studyRevealWord)
+      : (this.flipped ? copy.studyFlipWord : copy.studyFlipTranslation);
+    element('studyFace').innerHTML = `<div class="eyebrow">${heading}</div>${illustration}${unsupported}<h2>${escapeHtml(prompt)}</h2>${context}${answerDetails}<small class="muted">${hint}</small>`;
   }
 }
