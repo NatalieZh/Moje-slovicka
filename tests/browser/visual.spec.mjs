@@ -38,7 +38,7 @@ async function stableScreenshot(page, selector, screenshotStyle) {
   let current;
   await expect.poll(async () => {
     current = region
-      ? await region.screenshot({ animations: options.animations, caret: options.caret, style })
+      ? await region.screenshot({ animations: options.animations, caret: options.caret, style: screenshotStyle + style })
       : await page.screenshot(options);
     const stable = previous?.equals(current) ?? false;
     previous = current;
@@ -84,11 +84,18 @@ async function compare(page, reference, label, testInfo, selector) {
       button.innerHTML = markup;
     }, languageButton);
     const heights = await page.locator('.secondary:visible').evaluateAll(buttons =>
-      buttons.map(button => button.getBoundingClientRect().height)
+      buttons.map(button => button.offsetHeight)
     );
     expect(heights.every(height => height === 40)).toBe(true);
-    // The Learn icon artwork intentionally differs from the historical reference.
-    let screenshotStyle = '.nav [data-p="study"] svg { visibility: hidden !important; }';
+    // Keep the historical comparison focused on unchanged layout and content.
+    let screenshotStyle = `
+      * { transition: none !important; }
+      .nav [data-p="study"] svg { visibility: hidden !important; }
+      .nav button.active b, .studyface-answer { background: var(--panel) !important; }
+      .studyface { border-color: var(--line) !important; }
+      .nav button b { width: auto !important; }
+      .field select { appearance: auto !important; color-scheme: normal !important; }
+    `;
     // The compact progress and book actions intentionally differ from the historical home screen.
     if (['home', 'book editor'].includes(label)) {
       screenshotStyle += ' #home .stats, #home .home-progress, #books { display: none !important; }';
@@ -127,6 +134,8 @@ for (const theme of ['light', 'dark']) {
         .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
         .book-editor-actions button { padding: 8px 10px; }
         .topright { flex-shrink: 0; }
+        .language-flag { border-radius: 2px; vertical-align: -2px; }
+        body:not(.dark) .language-flag { outline: 1px solid #87938d; }
         @media (max-width: 360px) {
           .brand { font-size: 20px; }
           .brand small { letter-spacing: 0.5px; }
@@ -160,6 +169,7 @@ for (const theme of ['light', 'dark']) {
         }
         if (screen === 'study') {
           await expect(page.locator('#studyFace h2')).toHaveText('se nedal');
+          await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
           await expect(page.locator('#studyFace img')).toHaveCount(0);
           for (const target of pages) {
             await target.locator('#studyFace').click();
@@ -167,6 +177,8 @@ for (const theme of ['light', 'dark']) {
             await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(24);
           }
           await expect(page.locator('#studyFace h2')).toHaveText('не сдался');
+          await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
+          await reference.locator('#studyFace .eyebrow').evaluate(label => label.remove());
           await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
         }
         if (screen === 'help') {

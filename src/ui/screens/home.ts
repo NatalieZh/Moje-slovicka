@@ -2,7 +2,7 @@ import { copy } from '../../locales/index.js';
 import { groupCardsByBook } from '../../domain/books.js';
 import { isRemembered } from '../../domain/review-status.js';
 import { renderBookCover } from '../book-cover.js';
-import { renderLanguageButton } from '../language-button.js';
+import { renderLanguageButton, renderStudyDirection } from '../language-button.js';
 import type { UiContext } from '../context.js';
 import { element, field, escapeHtml } from '../dom.js';
 
@@ -10,9 +10,10 @@ function progressBar(known: number, total: number): string {
   return `<span class="progress" aria-hidden="true"><span style="width:${total ? known / total * 100 : 0}%"></span></span>`;
 }
 
-function directionProgress(label: string, known: number, total: number): string {
+function directionProgress(reverse: boolean, known: number, total: number): string {
+  const label = reverse ? copy.studyReverseDirection : copy.studyForwardDirection;
   return `<span class="book-direction-progress">
-    <span class="count">${label} · ${copy.knownCount(known, total)}</span>
+    <span class="count">${renderStudyDirection(reverse, label)} · ${copy.knownCount(known, total)}</span>
     ${progressBar(known, total)}
   </span>`;
 }
@@ -57,8 +58,8 @@ export class HomeScreen {
         ? `<span class="book-heading">${heading}<span class="count">${copy.bookWordTotal(total)}</span></span>`
         : heading;
       const progress = hasReverseStudy
-        ? `${directionProgress(copy.studyForwardDirection, known, total)}
-           ${directionProgress(copy.studyReverseDirection, entries.filter(card => isRemembered(card.reverseReview)).length, total)}`
+        ? `${directionProgress(false, known, total)}
+           ${directionProgress(true, entries.filter(card => isRemembered(card.reverseReview)).length, total)}`
         : `<span class="count">${copy.bookStats(total, known)}</span>${progressBar(known, total)}`;
       return `<div class="book">
         <button type="button" class="book-link" data-click="openBook" data-book-index="${index}" aria-label="${escapeHtml(copy.openBook(title))}" aria-describedby="${progressId}">
