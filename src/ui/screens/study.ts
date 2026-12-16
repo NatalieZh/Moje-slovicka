@@ -124,12 +124,13 @@ export class StudyScreen {
     const showWord = reverse === this.flipped;
     const answerDetails = this.flipped
       ? `<div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div>` : '';
-    const heading = showWord ? (reverse ? copy.studyWord : copy.studyWordMeaning) : copy.studyMeaning;
     const prompt = showWord ? card.word : card.translation;
     const context = showWord ? `<blockquote>${escapeHtml(card.context)}</blockquote>` : '';
     const hint = reverse
       ? (this.flipped ? copy.studyBackToTranslation : copy.studyRevealWord)
       : (this.flipped ? copy.studyFlipWord : copy.studyFlipTranslation);
-    element('studyFace').innerHTML = `<div class="eyebrow">${heading}</div>${illustration}${unsupported}<h2>${escapeHtml(prompt)}</h2>${context}${answerDetails}<small class="muted">${hint}</small>`;
+    const face = element('studyFace');
+    face.classList.toggle('studyface-answer', this.flipped);
+    face.innerHTML = `${illustration}${unsupported}<h2>${escapeHtml(prompt)}</h2>${context}${answerDetails}<small class="muted">${hint}</small>`;
   }
 }

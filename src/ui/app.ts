@@ -42,7 +42,12 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   function showPage(page: Page): void {
     currentPage = page;
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === page));
-    document.querySelectorAll<HTMLElement>('.nav button').forEach(node => node.classList.toggle('active', node.dataset.p === page));
+    document.querySelectorAll<HTMLButtonElement>('.nav button').forEach(button => {
+      const active = button.dataset.p === page;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
   }
   function navigate(page: Page, studyBook?: StudyBook): void {
     const url = new URL(window.location.href);

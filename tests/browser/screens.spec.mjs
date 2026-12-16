@@ -78,6 +78,30 @@ test('book navigation, Czech sorting, filters, keyboard study and language switc
   expect((await stored(page)).languages).toEqual(snapshot.languages);
 });
 
+test('the themed book menu opens and selects a book with the keyboard', async ({ page, context }) => {
+  await seed(context);
+  await page.goto('/#/library');
+  const books = page.locator('#bookFilter');
+  await expect(books.locator('option')).toHaveCount(2);
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await books.press('Space');
+  await expect(books).toHaveJSProperty('value', '');
+  await expect(page.locator('#bookFilter:open')).toBeVisible();
+  expect(await books.evaluate(select => getComputedStyle(select, '::picker(select)').borderRadius)).toBe('12px');
+  await expect(books.locator('option:checked')).toHaveCSS('background-color', 'rgb(229, 238, 230)');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(books).toHaveValue('Testovací kniha');
+  await expect(page.locator('#bookFilter:open')).toHaveCount(0);
+
+  await page.locator('#themeBtn').click();
+  await books.click();
+  await expect(books.locator('option:checked')).toHaveCSS('background-color', 'rgb(51, 60, 57)');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#bookFilter:open')).toHaveCount(0);
+  await expect(books).toHaveValue('Testovací kniha');
+});
+
 test('study filters by book and removes remembered cards from the review queue', async ({ page, context }) => {
   const snapshot = vocabulary();
   const data = snapshot.languages.cs;
@@ -175,6 +199,7 @@ test('Czech and Russian study directions keep independent queues and review hist
   await expect(face.locator('blockquote')).toHaveCount(0);
   await face.press('Enter');
   await expect(face.locator('h2')).toHaveText(original.word);
+  await expect(face.getByText('Слово', { exact: true })).toHaveCount(0);
   await expect(face.locator('blockquote')).toHaveText(original.context);
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await expect(reverse).toHaveText('RU → CZ К изучению: 0');
