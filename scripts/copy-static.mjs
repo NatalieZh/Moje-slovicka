@@ -18,6 +18,10 @@ const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
 });
 await writeFile(resolve(output, 'index.html'), html);
 await cp(resolve(root, 'styles'), resolve(output, 'styles'), { recursive: true });
+await mkdir(resolve(output, 'assets'), { recursive: true });
+for (const file of ['app-icon.webp', 'favicon.ico']) {
+  await copyFile(resolve(root, 'assets', file), resolve(output, 'assets', file));
+}
 await mkdir(resolve(output, 'ai-skills'), { recursive: true });
 for (const file of [
   'moje_slovicka_AI_Skill_v0_8.zip',
