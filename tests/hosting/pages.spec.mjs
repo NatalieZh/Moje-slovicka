@@ -36,10 +36,12 @@ test('repository subpath loads the app, preserves edits on reload, and downloads
   expect(await storedVocabulary(page)).toEqual(expected);
   await page.locator('[data-p=help]').click();
   const downloaded = page.waitForEvent('download');
-  const link = page.getByRole('link', { name: /Скачать AI Skill v0.7/ });
-  expect(await link.evaluate(node => node.href)).toContain('/Moje-slovicka/ai-skills/');
+  const bundledArchive = 'moje_slovicka_AI_Skill_v0_8.zip';
+  const link = page.getByRole('link', { name: /Скачать AI Skill v0\.8/ });
+  await expect(link).toHaveAttribute('href', './ai-skills/' + bundledArchive);
   await link.click();
   const file = await downloaded;
-  expect(await readFile(await file.path())).toEqual(await readFile(new URL('../../moje_slovicka_AI_Skill_v0_7.zip', import.meta.url)));
+  expect(file.suggestedFilename()).toBe(bundledArchive);
+  expect(await readFile(await file.path())).toEqual(await readFile(new URL('../../' + bundledArchive, import.meta.url)));
   expect(failed).toEqual([]);
 });
