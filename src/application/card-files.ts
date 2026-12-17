@@ -1,11 +1,10 @@
 import { copy } from '../locales/index.js';
-import { isLearningLanguage, learningLanguageIds } from '../domain/learning-languages.js';
-import type { LearningLanguage } from '../domain/snapshot.js';
+import { dictionaryLanguageForPair, learningLanguages, type DictionaryPair } from '../domain/learning-languages.js';
 import type { CardFields } from './vocabulary-commands.js';
 
 const requiredFields = ['word', 'translation', 'context'] as const;
 const optionalFields = ['lemma', 'gender', 'partOfSpeech', 'book', 'note', 'image'] as const;
-export interface CardFile { cards: CardFields[]; language?: LearningLanguage }
+export interface CardFile { cards: CardFields[]; dictionaryPair?: DictionaryPair }
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -13,14 +12,21 @@ function record(value: unknown): value is Record<string, unknown> {
 
 /** Copy only editable content. Omission and an explicitly empty string remain distinct. */
 export function parseCardFile(value: unknown): CardFile {
-  let cards: unknown, language: LearningLanguage | undefined;
+  let cards: unknown, dictionaryPair: DictionaryPair | undefined;
   if (Array.isArray(value)) cards = value;
   else {
     if (!record(value) || value.version !== 1) throw new Error(copy.expectedCardFile);
     cards = value.cards;
     if (Object.hasOwn(value, 'language')) {
-      if (!isLearningLanguage(value.language)) throw new Error(copy.unsupportedFileLanguage(learningLanguageIds));
-      language = value.language;
+      if (value.language !== 'cs' && value.language !== 'en') throw new Error(copy.unsupportedFileLanguage);
+      dictionaryPair = learningLanguages[value.language].pair;
+    }
+    if (Object.hasOwn(value, 'dictionaryPair')) {
+      const language = dictionaryLanguageForPair(value.dictionaryPair);
+      if (language === undefined) throw new Error(copy.unsupportedFilePair);
+      const pair = learningLanguages[language].pair;
+      if (dictionaryPair && dictionaryPair !== pair) throw new Error(copy.conflictingFilePair);
+      dictionaryPair = pair;
     }
   }
   if (!Array.isArray(cards)) throw new Error(copy.expectedCards);
@@ -37,5 +43,5 @@ export function parseCardFile(value: unknown): CardFile {
     }
     return fields;
   });
-  return { cards: parsed, ...(language ? { language } : {}) };
+  return { cards: parsed, ...(dictionaryPair ? { dictionaryPair } : {}) };
 }

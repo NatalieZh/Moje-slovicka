@@ -1,5 +1,5 @@
 import { learningLanguages, type LearningLanguage } from '../domain/learning-languages.js';
-import { escapeHtml } from './dom.js';
+import { copy } from '../locales/index.js';
 
 const flags = {
   cs: {
@@ -14,18 +14,22 @@ const flags = {
     viewBox: '0 0 60 40',
     shapes: '<path fill="#fff" d="M0 0h60v40H0z"/><path fill="#2455a8" d="M0 13.33h60v13.34H0z"/><path fill="#c53a39" d="M0 26.67h60V40H0z"/>'
   }
-} satisfies Record<LearningLanguage | 'ru', { viewBox: string; shapes: string }>;
+};
 
-function renderFlag(language: keyof typeof flags): string {
+export function renderFlag(language: keyof typeof flags | 'uk'): string {
+  if (language === 'uk') return '<span class="language-flag" data-language="uk" aria-hidden="true"></span>';
   const flag = flags[language];
   return `<svg class="language-flag" data-language="${language}" aria-hidden="true" width="20" height="14" viewBox="${flag.viewBox}" preserveAspectRatio="none">${flag.shapes}</svg>`;
 }
 
-export function renderLanguageButton(language: LearningLanguage): string {
-  return `${renderFlag(language)} ${escapeHtml(learningLanguages[language].name)} <span aria-hidden="true">▾</span>`;
+export function renderDictionaryPair(pair: 'cs-ru' | 'cs-uk'): string {
+  const translation = pair === 'cs-ru' ? 'ru' : 'uk';
+  return `<span class="pair-flags" aria-hidden="true">${renderFlag('cs')}<span class="pair-arrow">↔</span>${renderFlag(translation)}</span>`;
 }
 
-export function renderStudyDirection(reverse: boolean, label: string): string {
-  const [from, to] = reverse ? ['ru', 'cs'] as const : ['cs', 'ru'] as const;
-  return `<span class="direction-label"><span class="direction-text">${escapeHtml(label)}</span><span class="direction-flags" aria-hidden="true">${renderFlag(from)}${renderFlag(to)}</span></span>`;
+export function renderStudyDirection(language: LearningLanguage, reverse: boolean): string {
+  const { locale, translation } = learningLanguages[language];
+  const [from, to] = reverse ? [translation, locale] : [locale, translation];
+  const label = `${copy.studyLanguageCodes[from]} → ${copy.studyLanguageCodes[to]}`;
+  return `<span class="direction-label"><span class="direction-text">${label}</span><span class="direction-flags" aria-hidden="true">${renderFlag(from)}${renderFlag(to)}</span></span>`;
 }

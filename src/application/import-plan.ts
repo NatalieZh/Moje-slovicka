@@ -1,5 +1,6 @@
 import { copy } from '../locales/index.js';
 import { normalizeBookTitle } from '../domain/books.js';
+import { learningLanguages } from '../domain/learning-languages.js';
 import type { Card, LearningLanguage, VocabularySnapshot } from '../domain/snapshot.js';
 import { parseCardFile, type CardFile } from './card-files.js';
 import type { CardFields } from './vocabulary-commands.js';
@@ -30,7 +31,12 @@ function matches(cards: Card[], incoming: CardFields): { candidates: Card[]; exa
 }
 
 export function createImportPreview(file: CardFile, language: LearningLanguage, snapshot: VocabularySnapshot): ImportPreview {
-  if (file.language && file.language !== language) throw new Error(copy.fileLanguageMismatch);
+  const filePair = file.dictionaryPair ?? 'cs-ru';
+  const targetPair = learningLanguages[language].pair;
+  if (filePair !== targetPair) {
+    if (!file.dictionaryPair && targetPair === 'cs-uk') throw new Error(copy.untaggedUkrainianImport);
+    throw new Error(copy.fileLanguageMismatch(copy.dictionaryNames[filePair], copy.dictionaryNames[targetPair]));
+  }
   const cards = snapshot.languages[language].cards, seen = new Map<string, number>();
   const rows = file.cards.map((fields, index): ImportRow => {
     const key = identity(fields), repeatOf = seen.get(key);

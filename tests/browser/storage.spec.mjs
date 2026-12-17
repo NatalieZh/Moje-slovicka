@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { vocabulary } from '../fixtures/vocabulary.mjs';
+import { selectDictionary } from './vocabulary-fixture.mjs';
 
 const key = 'moje-slovicka-v02';
 
@@ -79,7 +80,7 @@ test('storage access denial still shows recovery and retry works', async ({ page
   await page.getByRole('button', { name: 'Повторить загрузку', exact: true }).click();
   await expect(page.locator('#storageRecovery')).toHaveCount(0);
   await expect(page.locator('#total')).toHaveText('1');
-  await expect(page.locator('#langBtn')).toBeFocused();
+  await expect(page.locator('#dictionaryPair')).toBeFocused();
   expect(await stored(page)).toEqual(vocabulary());
   expect(errors).toEqual([]);
 });
@@ -98,7 +99,7 @@ test('recovery rejects invalid backup before confirmation and restores a valid c
   await expect(page.locator('#storageRecovery')).toHaveCount(0);
   await expect(page.locator('#total')).toHaveText('1');
   expect(dialogs.filter(dialog => dialog.type === 'confirm')).toHaveLength(1);
-  expect(await stored(page)).toEqual(vocabulary());
+  expect((await stored(page)).languages).toEqual({ ...vocabulary().languages, 'cs-uk': { cards: [], books: [] } });
 });
 
 test('failed edit stays open and export contains only committed data', async ({ page, context }) => {
@@ -118,10 +119,11 @@ test('failed edit stays open and export contains only committed data', async ({ 
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Сохранить данные в файл', exact: true }).click();
   const file = await downloaded;
-  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual(vocabulary());
+  const expected = vocabulary();
+  expected.languages['cs-uk'] = { cards: [], books: [] };
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual(expected);
   await page.evaluate(() => { window.__denyVocabularyWrites = false; });
-  await page.locator('#langBtn').click();
-  await expect(page.locator('#langBtn')).toContainText('English');
+  await selectDictionary(page, 'cs-uk');
   const data = await stored(page);
   expect(data.languages.cs).toEqual(vocabulary().languages.cs);
 });
@@ -167,9 +169,10 @@ test('failed book edit, review and language switch leave committed state intact'
   await page.locator('[data-p="study"]').click();
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
   await expect.poll(() => dialogs.length).toBe(2);
-  await page.locator('#langBtn').click();
+  await page.locator('#dictionaryPair').click();
+  await page.getByRole('option', { name: 'Чешский ↔ украинский' }).click();
   await expect.poll(() => dialogs.length).toBe(3);
-  await expect(page.locator('#langBtn')).toContainText('Čeština');
+  await expect(page.locator('#dictionaryPair')).toHaveAttribute('aria-description', 'Чешский ↔ русский');
   expect(await stored(page)).toEqual(original);
   await page.evaluate(() => { window.__denyVocabularyWrites = false; });
   await page.getByRole('button', { name: '✓ Помню', exact: true }).click();

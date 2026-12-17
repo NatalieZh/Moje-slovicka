@@ -7,15 +7,9 @@ const output = resolve(root, 'dist');
 await mkdir(output, { recursive: true });
 // Explicit allowlist: never copy the workspace or personal exports wholesale.
 const { pageText, uiLocale } = await import('../dist/js/locales/index.js');
-const { defaultLearningLanguage } = await import('../dist/js/domain/learning-languages.js');
-const { renderLanguageButton, renderStudyDirection } = await import('../dist/js/ui/language-button.js');
 const page = { ...pageText, locale: uiLocale };
 const template = await readFile(resolve(root, 'index.html'), 'utf8');
 const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-  if (key === 'initialDictionary') return renderLanguageButton(defaultLearningLanguage);
-  if (key === 'studyForwardDirection' || key === 'studyReverseDirection') {
-    return renderStudyDirection(key === 'studyReverseDirection', pageText[key]);
-  }
   if (!Object.hasOwn(page, key)) throw new Error('Unknown page translation: ' + key);
   return page[key].replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'

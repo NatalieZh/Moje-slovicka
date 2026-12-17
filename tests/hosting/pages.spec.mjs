@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { vocabulary } from '../fixtures/vocabulary.mjs';
-import { seedVocabulary, storedVocabulary } from '../browser/vocabulary-fixture.mjs';
+import { seedVocabulary, selectDictionary, storedVocabulary } from '../browser/vocabulary-fixture.mjs';
 
 test('repository subpath loads the app, preserves edits on reload, and downloads the skill', async ({ page, context, baseURL }) => {
   await seedVocabulary(context, vocabulary());
@@ -24,9 +24,15 @@ test('repository subpath loads the app, preserves edits on reload, and downloads
   await expect(page.locator('#modalBg')).not.toHaveClass(/open/);
   const expected = vocabulary();
   expected.languages.cs.cards[0].note = 'Synthetic hosted edit';
+  expected.languages['cs-uk'] = { cards: [], books: [] };
   expect(await storedVocabulary(page)).toEqual(expected);
   await page.reload();
   await expect(page.locator('#total')).toHaveText('1');
+  expect(await storedVocabulary(page)).toEqual(expected);
+  await selectDictionary(page, 'cs-uk');
+  await expect(page.locator('#wordList')).toHaveText('Карточек пока нет.');
+  await selectDictionary(page, 'cs-ru');
+  await expect(page.locator('#wordList')).toContainText('ten kotec');
   expect(await storedVocabulary(page)).toEqual(expected);
   await page.locator('[data-p=help]').click();
   const downloaded = page.waitForEvent('download');

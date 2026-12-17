@@ -1,7 +1,7 @@
-import { nextLearningLanguage } from '../domain/learning-languages.js';
+import { dictionaryLanguageForPair, learningLanguages, selectableLearningLanguages, type LearningLanguage } from '../domain/learning-languages.js';
 import { copy } from '../locales/index.js';
 import { VocabularyApplication } from '../application/vocabulary-application.js';
-import { validateSnapshot } from '../domain/snapshot.js';
+import { openSnapshot, validateSnapshot } from '../domain/snapshot.js';
 import type { ThemePreference } from '../infrastructure/theme-preference.js';
 import { runWithActivity, paintActivity } from './activity.js';
 import { element, field, bindActions, download, errorMessage, type Action } from './dom.js';
@@ -14,9 +14,10 @@ import { HelpScreen } from './screens/help.js';
 import { CardEditor } from './card-editor.js';
 import { BookEditor } from './book-editor.js';
 import { showRecovery, closeRecovery } from './recovery.js';
+import { renderDictionaryPair } from './study-direction.js';
 
 const pages: readonly Page[] = ['home', 'library', 'import', 'study', 'help'];
-type StudyBook = { id: string; reviewKnown: boolean };
+type StudyBook = { id: string; reviewKnown: boolean; language: LearningLanguage };
 
 function pageFromUrl(): Page {
   return pages.find(page => window.location.hash === `#/${page}`) ?? 'home';
@@ -37,7 +38,51 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   const home = new HomeScreen(ui), dictionary = new DictionaryScreen(ui), add = new AddScreen(ui);
   const study = new StudyScreen(ui), help = new HelpScreen(ui), editor = new CardEditor(ui), books = new BookEditor(ui);
   let restoring = false;
-  function render(): void { home.render(); dictionary.render(); study.render(); add.updateTargetNotice(); }
+  const pairSelector = element<HTMLButtonElement>('dictionaryPair');
+  const pairValue = element('dictionaryPairValue');
+  const pairOptions = element('dictionaryOptions');
+  const pairPicker = element('dictionaryPicker');
+  function renderPairSelector(): void {
+    const activeLanguage = application.snapshot.activeLanguage;
+    const pair = selectableLearningLanguages.some(language => language === activeLanguage)
+      ? learningLanguages[activeLanguage as typeof selectableLearningLanguages[number]].pair
+      : 'cs-ru';
+    pairValue.innerHTML = renderDictionaryPair(pair);
+    pairSelector.setAttribute('aria-description', copy.dictionaryNames[pair]);
+    pairOptions.innerHTML = selectableLearningLanguages.map(language => {
+      const optionPair = learningLanguages[language].pair;
+      const selected = optionPair === pair;
+      return `<button type="button" role="option" id="pair-${optionPair}" class="dictionary-option" data-pair="${optionPair}" aria-selected="${selected}" tabindex="-1" aria-label="${copy.dictionaryNames[optionPair]}">${renderDictionaryPair(optionPair)}</button>`;
+    }).join('');
+  }
+  function closePairOptions(focusTrigger = false): void {
+    pairOptions.hidden = true;
+    pairSelector.setAttribute('aria-expanded', 'false');
+    if (focusTrigger) pairSelector.focus();
+  }
+  function pairButtons(): HTMLButtonElement[] {
+    return [...pairOptions.querySelectorAll<HTMLButtonElement>('button[role=option]:enabled')];
+  }
+  function openPairOptions(edge?: 'first' | 'last'): void {
+    pairOptions.hidden = false;
+    pairSelector.setAttribute('aria-expanded', 'true');
+    const options = pairButtons();
+    const option = edge === 'first' ? options[0] : edge === 'last' ? options.at(-1) :
+      options.find(button => button.getAttribute('aria-selected') === 'true') ?? options[0];
+    option?.focus();
+  }
+  async function choosePair(pair: unknown): Promise<void> {
+    const language = dictionaryLanguageForPair(pair);
+    if (!language || !selectableLearningLanguages.some(choice => choice === language)) return;
+    closePairOptions(true);
+    if (language === application.snapshot.activeLanguage || document.querySelector('.modalbg.open')) return;
+    await runWithActivity(copy.savingLanguage, async () => {
+      if (await ui.commit(() => application.commands.changeLanguage(language))) study.reset();
+    });
+  }
+  function render(): void {
+    renderPairSelector(); home.render(); dictionary.render(); study.render(); add.updateTargetNotice();
+  }
   let currentPage = pageFromUrl();
   function showPage(page: Page): void {
     currentPage = page;
@@ -64,7 +109,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
   }
   async function boot(source: HTMLElement | null = null): Promise<void> {
     await runWithActivity(copy.loadingDictionary, load, source);
-    if (source && !document.getElementById('storageRecovery')) element('langBtn').focus();
+    if (source && !document.getElementById('storageRecovery')) pairSelector.focus();
   }
   async function loadImport(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0], source = input.closest('label'); if (!file) return; input.value = '';
@@ -77,7 +122,9 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     try {
       const incoming = await runWithActivity(copy.readingBackup, async report => {
         const text = await file.text(); await report(copy.checkingBackup);
-        const snapshot: unknown = JSON.parse(text); validateSnapshot(snapshot); return snapshot;
+        const snapshot: unknown = JSON.parse(text);
+        validateSnapshot(snapshot);
+        return openSnapshot(snapshot);
       }, source);
       if (!incoming) return;
       await paintActivity();
@@ -85,7 +132,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
       await runWithActivity(copy.restoring, async () => {
         await application.restore(incoming); add.cancel(); study.reset(); render(); closeRecovery();
       }, source);
-      if (recovering && !document.getElementById('storageRecovery')) element('langBtn').focus();
+      if (recovering && !document.getElementById('storageRecovery')) pairSelector.focus();
     } catch (error) { await paintActivity(); alert(copy.restoreFailed + errorMessage(error)); }
     finally { restoring = false; }
   }
@@ -99,10 +146,10 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
       field('search').value = '';
       navigate('library');
     },
-    changeLanguage: busy(copy.savingLanguage, async () => {
-      const language = nextLearningLanguage(application.snapshot.activeLanguage);
-      if (await ui.commit(() => application.commands.changeLanguage(language))) { study.reset(); study.render(); }
-    }),
+    changeLanguage: () => {
+      if (pairSelector.getAttribute('aria-expanded') === 'true') closePairOptions();
+      else openPairOptions();
+    },
     toggleTheme: () => {
       const dark = !document.body.classList.contains('dark');
       try { theme.save(dark); document.body.classList.toggle('dark', dark); }
@@ -113,7 +160,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     deleteCard: busy(copy.deletingCard, () => editor.delete()),
     openBook: source => { home.openBook(Number(source.dataset.bookIndex)); dictionary.render(); },
     studyBook: source => {
-      navigate('study', { id: source.dataset.bookId!, reviewKnown: source.dataset.reviewKnown === 'true' });
+      navigate('study', { id: source.dataset.bookId!, reviewKnown: source.dataset.reviewKnown === 'true', language: application.snapshot.activeLanguage });
       const focusTarget = element('studyArea').classList.contains('hidden') ? 'studyBookFilter' : 'studyFace';
       element(focusTarget).focus({ preventScroll: true });
     },
@@ -149,11 +196,42 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     restoreBackup: source => restore(source as HTMLInputElement)
   };
   bindActions(document, actions);
+  pairOptions.addEventListener('click', event => {
+    const option = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-pair]') : null;
+    if (option) void choosePair(option.dataset.pair);
+  });
+  pairPicker.addEventListener('keydown', event => {
+    if (pairSelector.disabled) return;
+    if (event.key === 'Escape' && !pairOptions.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePairOptions(true);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const down = event.key === 'ArrowDown';
+      if (pairOptions.hidden || event.target === pairSelector) {
+        openPairOptions(down ? 'first' : 'last');
+        return;
+      }
+      const options = pairButtons();
+      const current = options.findIndex(option => option === document.activeElement);
+      if (current >= 0) options[(current + (down ? 1 : -1) + options.length) % options.length].focus();
+    }
+  });
+  pairPicker.addEventListener('focusout', event => {
+    if (event.relatedTarget instanceof Node && !pairPicker.contains(event.relatedTarget)) closePairOptions();
+  });
+  document.addEventListener('click', event => {
+    if (event.target instanceof Node && !pairPicker.contains(event.target) && !pairOptions.hidden) closePairOptions();
+  });
   showPage(currentPage);
   window.addEventListener('popstate', event => {
     const page = pageFromUrl();
     showPage(page);
-    if (page === 'study') study.reset(event.state?.studyBook);
+    if (page === 'study') {
+      const studyBook: StudyBook | undefined = event.state?.studyBook;
+      study.reset(studyBook?.language === application.snapshot.activeLanguage ? studyBook : undefined);
+    }
     render();
     window.scrollTo(0, 0);
   });

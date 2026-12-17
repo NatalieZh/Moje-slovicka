@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { vocabulary } from '../fixtures/vocabulary.mjs';
+import { selectDictionary } from './vocabulary-fixture.mjs';
 const content = changes => ({ word: 'kotce', translation: 'новый перевод', context: 'Pes vyšel z kotce.', ...changes });
 async function seed(context, data = vocabulary()) {
   await context.addInitScript(snapshot => {
@@ -8,7 +10,9 @@ async function seed(context, data = vocabulary()) {
 }
 async function stored(page) { return page.evaluate(() => JSON.parse(localStorage.getItem('moje-slovicka-v02'))); }
 async function upload(page, value) {
-  await page.locator('#importFile').setInputFiles({ name: 'cards.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
+  const input = page.locator('#importFile');
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({ name: 'cards.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
   await expect(page.getByRole('status')).toHaveCount(0);
 }
 async function bulk(page, value) {
@@ -87,13 +91,101 @@ test('language switching cannot redirect a preview and returning retains row dec
   await seed(context); const alerts = []; page.on('dialog', dialog => { alerts.push(dialog.message()); return dialog.accept(); });
   await page.goto('/'); await page.locator('[data-p=import]').click();
   await upload(page, { version: 1, cards: [content()] }); await page.locator('[data-choice="0"]').selectOption('update:card-1');
-  await page.locator('#langBtn').click();
-  await expect(page.locator('#importTargetWarning')).toContainText('Čeština'); await commit(page);
-  expect(alerts).toHaveLength(1); expect((await stored(page)).languages).toEqual(vocabulary().languages);
-  await page.locator('#langBtn').click(); await expect(page.locator('#importTargetWarning')).toBeHidden();
+  await selectDictionary(page, 'cs-uk');
+  await expect(page.locator('#importTargetWarning')).toContainText('Чешский ↔ русский'); await commit(page);
+  expect(alerts).toHaveLength(1);
+  expect((await stored(page)).languages).toEqual({ ...vocabulary().languages, 'cs-uk': { cards: [], books: [] } });
+  await selectDictionary(page, 'cs-ru'); await expect(page.locator('#importTargetWarning')).toBeHidden();
   await expect(page.locator('[data-choice="0"]')).toHaveValue('update:card-1'); await commit(page);
   expect((await stored(page)).languages.cs.cards[0].translation).toBe('новый перевод');
   expect((await stored(page)).languages.en.cards).toEqual([]);
+});
+
+test('a reviewed Czech–Ukrainian book import only creates and updates Ukrainian cards', async ({ page, context }) => {
+  const file = JSON.parse(await readFile(new URL('../fixtures/gump-cs-uk.json', import.meta.url), 'utf8'));
+  const snapshot = vocabulary();
+  const { book, word, context: example } = file.cards[0];
+  Object.assign(snapshot.languages.cs.cards[0], { book, word, context: example, translation: 'тележкой' });
+  snapshot.languages.cs.books[0].title = book;
+  await seed(context, snapshot);
+  const alerts = [];
+  page.on('dialog', dialog => { alerts.push(dialog.message()); return dialog.accept(); });
+  await page.goto('/#/import');
+  await expect(page.locator('#importDictionary')).toHaveText('Импорт в словарь «Чешский ↔ русский»');
+  await upload(page, file);
+  await expect(page.locator('#importPreview')).toBeEmpty();
+  await expect.poll(() => alerts.at(-1)).toContain('В файле: Чешский ↔ украинский');
+  expect(await stored(page)).toEqual(snapshot);
+
+  await selectDictionary(page, 'cs-uk');
+  await expect(page.locator('#importDictionary')).toHaveText('Импорт в словарь «Чешский ↔ украинский»');
+  await upload(page, file.cards);
+  await expect(page.locator('#importPreview')).toBeEmpty();
+  await expect.poll(() => alerts.at(-1)).toContain('"dictionaryPair": "cs-uk"');
+  await upload(page, file);
+  await expect(page.locator('#importPreview')).toContainText('Словарь: Чешский ↔ украинский');
+  await expect(page.locator('#importPreview')).toContainText('Найдено совпадений: 0');
+  await commit(page);
+  await expect(page.locator('#importPreview')).toContainText('Добавлено: 3');
+  const imported = (await stored(page)).languages['cs-uk'];
+  expect(imported.cards.map(card => card.translation)).toEqual(['візком', 'до притулку', 'відро']);
+  expect(imported.books).toMatchObject([{ title: book }]);
+
+  await page.locator('[data-p=home]').click();
+  await expect(page.locator('#total')).toHaveText('3');
+  await page.locator('[data-book-id="' + imported.books[0].id + '"]').click();
+  await expect(page.getByLabel('Книга для повторения')).toHaveValue(imported.books[0].id);
+  const face = page.locator('#studyFace h2');
+  const forward = page.getByRole('button', { name: /CZ → UK/ });
+  const reverse = page.getByRole('button', { name: /UK → CZ/ });
+  await expect(face).toHaveText('kárkou');
+  await expect(face).toHaveAttribute('lang', 'cs');
+  await page.getByRole('button', { name: '✓ Помню', exact: true }).click();
+  await expect(forward).toContainText('К изучению: 2');
+  await expect(reverse).toContainText('К изучению: 3');
+  await reverse.click();
+  await expect(face).toHaveText('візком');
+  await expect(face).toHaveAttribute('lang', 'uk');
+  await page.getByRole('button', { name: '× Пока не помню', exact: true }).click();
+  await expect(reverse).toContainText('К изучению: 3');
+  await page.locator('[data-p=home]').click();
+  await expect(page.locator('#homeKnownForward')).toHaveText('1 из 3');
+  await expect(page.locator('#homeKnownReverse')).toHaveText('0 из 3');
+  const reviewed = (await stored(page)).languages['cs-uk'].cards[0];
+  expect(reviewed).toMatchObject({
+    id: imported.cards[0].id, known: 1, missed: 0, reviews: [{ remembered: true }],
+    reverseReview: { missed: 1, reviews: [{ remembered: false }] }
+  });
+
+  await page.locator('[data-p=import]').click();
+  const note = 'Орудний відмінок';
+  await upload(page, { ...file, cards: [{ ...file.cards[0], note }] });
+  await bulk(page, 'update');
+  await expect(page.locator('[data-choice="0"]')).toHaveValue('update:' + reviewed.id);
+  await selectDictionary(page, 'cs-ru');
+  await expect(page.locator('#importTargetWarning')).toContainText('Чешский ↔ украинский');
+  await commit(page);
+  await expect.poll(() => alerts.at(-1)).toContain('Предпросмотр относится к словарю Чешский ↔ украинский');
+  expect((await stored(page)).languages.cs).toEqual(snapshot.languages.cs);
+  await selectDictionary(page, 'cs-uk');
+  await commit(page);
+  await expect(page.locator('#importPreview')).toContainText('Обновлено: 1');
+  await page.reload();
+  await expect(page.locator('#dictionaryPair')).toHaveAttribute('aria-description', 'Чешский ↔ украинский');
+  const { cs, 'cs-uk': ukrainian } = (await stored(page)).languages;
+  expect(cs).toEqual(snapshot.languages.cs);
+  expect(ukrainian.cards[0]).toEqual({ ...reviewed, note });
+  expect(ukrainian.books).toEqual(imported.books);
+
+  await page.locator('[data-p=library]').click();
+  await page.locator('[data-edit="' + reviewed.id + '"]').click();
+  await expect(page.locator('#eTranslation')).toHaveValue('візком');
+  await page.locator('#eNote').fill('Нотатка');
+  await page.locator('#editForm button[type=submit]').click();
+  await expect(page.locator('#modalBg')).not.toHaveClass(/open/);
+  const saved = (await stored(page)).languages;
+  expect(saved.cs).toEqual(snapshot.languages.cs);
+  expect(saved['cs-uk'].cards[0]).toEqual({ ...reviewed, note: 'Нотатка' });
 });
 
 test('invalid files and file language mismatch cannot leave a usable or partially applied preview', async ({ page, context }) => {

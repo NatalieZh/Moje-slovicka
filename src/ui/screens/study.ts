@@ -1,10 +1,11 @@
 import { copy } from '../../locales/index.js';
 import { cardBookTitle } from '../../domain/books.js';
-import type { LearningLanguage } from '../../domain/learning-languages.js';
+import { hasReverseStudy, learningLanguages, type LearningLanguage } from '../../domain/learning-languages.js';
 import { imageStatus } from '../../domain/media.js';
 import { isRemembered, type StudyDirection } from '../../domain/review-status.js';
 import type { UiContext } from '../context.js';
 import { hideBrokenIllustrations, renderCardIllustration } from '../card-illustration.js';
+import { renderStudyDirection } from '../study-direction.js';
 import { element, escapeHtml } from '../dom.js';
 export class StudyScreen {
   private index = 0;
@@ -32,7 +33,7 @@ export class StudyScreen {
     this.render();
   }
   selectDirection(direction: StudyDirection): void {
-    if (this.language !== 'cs' || this.direction === direction) return;
+    if (!this.language || !hasReverseStudy(this.language) || this.direction === direction) return;
     this.direction = direction;
     this.reviewingKnown = false;
     this.restartQueue();
@@ -88,8 +89,11 @@ export class StudyScreen {
 
     const inScope = this.cardsInScope();
     const directions = element<HTMLFieldSetElement>('studyDirections');
-    directions.classList.toggle('hidden', activeLanguage !== 'cs');
-    if (activeLanguage === 'cs') {
+    const bidirectional = hasReverseStudy(activeLanguage);
+    directions.classList.toggle('hidden', !bidirectional);
+    if (bidirectional) {
+      element('studyForwardLabel').innerHTML = renderStudyDirection(activeLanguage, false);
+      element('studyReverseLabel').innerHTML = renderStudyDirection(activeLanguage, true);
       element('studyForwardDue').textContent = copy.studyDue(inScope.filter(card => !isRemembered(card)).length);
       element('studyReverseDue').textContent = copy.studyDue(inScope.filter(card => !isRemembered(card.reverseReview)).length);
       for (const button of directions.querySelectorAll<HTMLButtonElement>('[data-study-direction]')) {
@@ -125,12 +129,13 @@ export class StudyScreen {
     const answerDetails = this.flipped
       ? `<div>${escapeHtml(card.gender || '')} ${escapeHtml(card.lemma || '')}</div><div class="muted">${escapeHtml(card.note || '')}</div>` : '';
     const prompt = showWord ? card.word : card.translation;
-    const context = showWord ? `<blockquote>${escapeHtml(card.context)}</blockquote>` : '';
+    const { locale, translation } = learningLanguages[activeLanguage];
+    const context = showWord ? `<blockquote lang="${locale}">${escapeHtml(card.context)}</blockquote>` : '';
     const hint = reverse
       ? (this.flipped ? copy.studyBackToTranslation : copy.studyRevealWord)
       : (this.flipped ? copy.studyFlipWord : copy.studyFlipTranslation);
     const face = element('studyFace');
     face.classList.toggle('studyface-answer', this.flipped);
-    face.innerHTML = `${illustration}${unsupported}<h2>${escapeHtml(prompt)}</h2>${context}${answerDetails}<small class="muted">${hint}</small>`;
+    face.innerHTML = `${illustration}${unsupported}<h2 lang="${showWord ? locale : translation}">${escapeHtml(prompt)}</h2>${context}${answerDetails}<small class="muted">${hint}</small>`;
   }
 }

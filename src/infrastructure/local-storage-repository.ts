@@ -1,6 +1,6 @@
 import { copy } from '../locales/index.js';
 import { defaultLearningLanguage } from '../domain/learning-languages.js';
-import { validateCardContent, validateSnapshot, type Card, type VocabularySnapshot } from '../domain/snapshot.js';
+import { validateCardContent, validateSnapshot, type Card, type StoredVocabularySnapshot } from '../domain/snapshot.js';
 import type { VocabularyRepository } from '../ports/vocabulary-repository.js';
 
 export const VOCABULARY_KEY = 'moje-slovicka-v02';
@@ -15,7 +15,7 @@ export class LocalStorageRepository implements VocabularyRepository {
     private readonly createId: () => string
   ) {}
 
-  async load(): Promise<VocabularySnapshot> {
+  async load(): Promise<StoredVocabularySnapshot> {
     const raw = this.storage.getItem(VOCABULARY_KEY);
     // Only a missing key allows initialization. Invalid, null or unreadable data
     // must never trigger fallback or a write over the original value.
@@ -28,7 +28,7 @@ export class LocalStorageRepository implements VocabularyRepository {
     const previous = this.storage.getItem(LEGACY_KEY);
     const cards: unknown = previous === null ? this.samples : JSON.parse(previous);
     if (!Array.isArray(cards)) throw new Error(copy.invalidLegacy);
-    const snapshot: VocabularySnapshot = {
+    const snapshot: StoredVocabularySnapshot = {
       version: 2,
       activeLanguage: defaultLearningLanguage,
       languages: {
@@ -53,7 +53,7 @@ export class LocalStorageRepository implements VocabularyRepository {
     return snapshot;
   }
 
-  async save(snapshot: VocabularySnapshot): Promise<void> {
+  async save(snapshot: StoredVocabularySnapshot): Promise<void> {
     validateSnapshot(snapshot);
     this.storage.setItem(VOCABULARY_KEY, JSON.stringify(snapshot));
   }
