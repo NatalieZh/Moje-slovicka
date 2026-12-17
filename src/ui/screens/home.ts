@@ -1,6 +1,6 @@
 import { copy } from '../../locales/index.js';
 import { groupCardsByBook } from '../../domain/books.js';
-import { hasReverseStudy, learningLanguages, type LearningLanguage } from '../../domain/learning-languages.js';
+import { hasReverseStudy, type LearningLanguage } from '../../domain/learning-languages.js';
 import { isRemembered } from '../../domain/review-status.js';
 import { renderBookCover } from '../book-cover.js';
 import { renderStudyDirection } from '../study-direction.js';
@@ -19,18 +19,15 @@ function directionProgress(language: LearningLanguage, reverse: boolean, known: 
 }
 
 export class HomeScreen {
-  private titles: string[] = [];
   constructor(private readonly ui: UiContext) {}
   openBook(index: number): void {
-    const title = this.titles[index];
-    this.ui.navigate('library'); field('bookFilter').value = title; field('search').value = '';
+    this.ui.navigate('library');
+    element<HTMLSelectElement>('bookFilter').selectedIndex = index + 1;
+    field('search').value = '';
   }
   render(): void {
     const { activeLanguage, languages } = this.ui.snapshot(), data = languages[activeLanguage], cards = data.cards;
     const bidirectional = hasReverseStudy(activeLanguage);
-    const tagline = element('brandTagline');
-    tagline.lang = learningLanguages[activeLanguage].locale;
-    tagline.textContent = copy.brandTaglines[learningLanguages[activeLanguage].locale];
     element('total').textContent = String(cards.length);
     const knownTotal = cards.filter(isRemembered).length;
     element('homeStats').classList.toggle('home-stats-by-direction', bidirectional);
@@ -44,10 +41,11 @@ export class HomeScreen {
       element('known').textContent = String(knownTotal);
       element('learning').textContent = String(cards.length - knownTotal);
     }
-    const groups = groupCardsByBook(data, copy.noBook);
-    this.titles = [...groups.keys()];
-    element('books').innerHTML = [...groups].map(([title, entries], index) => {
-      const book = data.books?.find(book => book.title === title);
+    const groups = groupCardsByBook(data);
+    const titles = [...groups.keys()];
+    element('books').innerHTML = [...groups].map(([bookTitle, entries], index) => {
+      const title = bookTitle || copy.noBook;
+      const book = data.books?.find(book => book.title === bookTitle);
       const image = renderBookCover(book?.cover, title);
       const total = entries.length;
       const known = entries.filter(isRemembered).length;
@@ -77,9 +75,10 @@ export class HomeScreen {
         </button>` : ''}
       </div>`;
     }).join('') || `<p class="muted">${copy.noHomeBooks}</p>`;
-    const previous = field('bookFilter').value;
-    element('bookFilter').innerHTML = `<option value="">${copy.allBooks}</option>` + this.titles.map(title => `<option value="${escapeHtml(title)}">${escapeHtml(title)}</option>`).join('');
-    field('bookFilter').value = groups.has(previous) ? previous : '';
-    element('bookSuggestions').innerHTML = this.titles.map(title => `<option value="${escapeHtml(title)}"></option>`).join('');
+    const filter = element<HTMLSelectElement>('bookFilter');
+    const previous = filter.selectedIndex > 0 ? filter.value : null;
+    filter.replaceChildren(new Option(copy.allBooks, ''), ...titles.map(title => new Option(title || copy.noBook, title)));
+    filter.selectedIndex = previous === null ? 0 : titles.indexOf(previous) + 1;
+    element('bookSuggestions').replaceChildren(...titles.filter(Boolean).map(title => new Option('', title)));
   }
 }

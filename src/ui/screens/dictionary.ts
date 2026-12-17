@@ -18,19 +18,19 @@ export class DictionaryScreen {
 
   render(): void {
     const { activeLanguage, languages } = this.ui.snapshot();
-    const { locale } = learningLanguages[activeLanguage];
+    const { locale, translation } = learningLanguages[activeLanguage];
     const collator = dictionaryCollator(activeLanguage);
     const query = field('search').value.toLocaleLowerCase(locale);
-    const book = field('bookFilter').value;
+    const bookFilter = element<HTMLSelectElement>('bookFilter');
     const descending = field('sortOrder').value === 'desc';
     const data = languages[activeLanguage];
     const cards = data.cards.map(card => ({
       card,
-      bookTitle: cardBookTitle(card, data.books ?? []) || copy.noBook,
+      bookTitle: cardBookTitle(card, data.books ?? []),
       head: dictionaryHead(card, activeLanguage),
       base: dictionaryBase(card, activeLanguage)
     })).filter(({ card, bookTitle, head }) => {
-      if (book && bookTitle !== book) return false;
+      if (bookFilter.selectedIndex > 0 && bookTitle !== bookFilter.value) return false;
       const searchable = [card.word, card.lemma, card.translation, card.book, head].join(' ');
       return searchable.toLocaleLowerCase(locale).includes(query);
     });
@@ -42,7 +42,7 @@ export class DictionaryScreen {
       const subline = dictionarySubline(card, activeLanguage);
       const detail = subline ? `<div class="count">${escapeHtml(subline)}</div>` : '';
       const illustration = renderCardIllustration(card.image, true);
-      return `<div class="word">${illustration}<div class="word-text"><strong>${escapeHtml(head)}</strong>${detail}<div class="muted">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(bookTitle)}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">${copy.edit}</button></div>`;
+      return `<div class="word">${illustration}<div class="word-text"><strong lang="${locale}">${escapeHtml(head)}</strong>${detail}<div class="muted" lang="${translation}">${escapeHtml(card.translation)}</div><div class="count">${escapeHtml(bookTitle || copy.noBook)}</div></div><button class="secondary" data-click="openCard" data-edit="${escapeHtml(card.id)}">${copy.edit}</button></div>`;
     }).join('') || `<p class="muted">${copy.noCards}</p>`;
   }
 }

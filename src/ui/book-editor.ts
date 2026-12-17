@@ -1,6 +1,6 @@
 import { copy } from '../locales/index.js';
 import type { UiContext } from './context.js';
-import { element, field, errorMessage, escapeHtml } from './dom.js';
+import { element, field, errorMessage, escapeHtml, clearRequiredError } from './dom.js';
 import { renderBookCover } from './book-cover.js';
 import { imageAccept, imageStatus } from '../domain/media.js';
 import { hasBookTitleConflict } from '../domain/books.js';
@@ -14,7 +14,9 @@ export class BookEditor {
   open(): void { this.reset(); this.render(); element('bookModalBg').classList.add('open'); }
   close(): void { element('bookModalBg').classList.remove('open'); }
   reset(): void {
-    element<HTMLFormElement>('bookEditForm').reset();
+    const form = element<HTMLFormElement>('bookEditForm');
+    form.reset();
+    clearRequiredError(form);
     field('oldBookName').value = '';
     element('bookCoverPreview').textContent = '';
     element('bookCoverActions').classList.add('hidden');

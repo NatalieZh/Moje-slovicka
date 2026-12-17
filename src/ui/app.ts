@@ -1,10 +1,11 @@
 import { dictionaryLanguageForPair, learningLanguages, selectableLearningLanguages, type LearningLanguage } from '../domain/learning-languages.js';
-import { copy } from '../locales/index.js';
+import { copy, isUiLocale, pageText, setUiLocale, uiLocale } from '../locales/index.js';
 import { VocabularyApplication } from '../application/vocabulary-application.js';
 import { openSnapshot, validateSnapshot } from '../domain/snapshot.js';
+import type { InterfaceLanguagePreference } from '../infrastructure/interface-language-preference.js';
 import type { ThemePreference } from '../infrastructure/theme-preference.js';
 import { runWithActivity, paintActivity } from './activity.js';
-import { element, field, bindActions, download, errorMessage, type Action } from './dom.js';
+import { element, field, bindActions, download, errorMessage, readFileText, validateRequiredFields, clearRequiredError, type Action } from './dom.js';
 import type { UiContext, Page } from './context.js';
 import { HomeScreen } from './screens/home.js';
 import { DictionaryScreen } from './screens/dictionary.js';
@@ -15,15 +16,24 @@ import { CardEditor } from './card-editor.js';
 import { BookEditor } from './book-editor.js';
 import { showRecovery, closeRecovery } from './recovery.js';
 import { renderDictionaryPair } from './study-direction.js';
+import { localizePage } from './localize-page.js';
 
-const pages: readonly Page[] = ['home', 'library', 'import', 'study', 'help'];
+const pages: readonly Page[] = ['home', 'library', 'import', 'study', 'help', 'settings'];
 type StudyBook = { id: string; reviewKnown: boolean; language: LearningLanguage };
 
 function pageFromUrl(): Page {
   return pages.find(page => window.location.hash === `#/${page}`) ?? 'home';
 }
 
-export function mountApp(application: VocabularyApplication, theme: ThemePreference): void {
+export function mountApp(
+  application: VocabularyApplication,
+  theme: ThemePreference,
+  languagePreference: InterfaceLanguagePreference
+): void {
+  setUiLocale(languagePreference.load());
+  localizePage();
+  const languageSelect = element<HTMLSelectElement>('interfaceLanguage');
+  languageSelect.value = uiLocale;
   const ui: UiContext = {
     snapshot: () => application.snapshot,
     commands: () => application.commands,
@@ -76,7 +86,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     if (!language || !selectableLearningLanguages.some(choice => choice === language)) return;
     closePairOptions(true);
     if (language === application.snapshot.activeLanguage || document.querySelector('.modalbg.open')) return;
-    await runWithActivity(copy.savingLanguage, async () => {
+    await runWithActivity(copy.savingDictionary, async () => {
       if (await ui.commit(() => application.commands.changeLanguage(language))) study.reset();
     });
   }
@@ -102,6 +112,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     showPage(page);
     if (page === 'study') study.reset(studyBook);
     render(); window.scrollTo(0, 0);
+    if (page === 'settings') languageSelect.focus({ preventScroll: true });
   }
   async function load(): Promise<void> {
     try { await application.load(); render(); closeRecovery(); }
@@ -121,7 +132,7 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     const recovering = !!document.getElementById('storageRecovery'); restoring = true;
     try {
       const incoming = await runWithActivity(copy.readingBackup, async report => {
-        const text = await file.text(); await report(copy.checkingBackup);
+        const text = await readFileText(file); await report(copy.checkingBackup);
         const snapshot: unknown = JSON.parse(text);
         validateSnapshot(snapshot);
         return openSnapshot(snapshot);
@@ -136,9 +147,12 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     } catch (error) { await paintActivity(); alert(copy.restoreFailed + errorMessage(error)); }
     finally { restoring = false; }
   }
-  const busy = (message: string, action: () => unknown): Action => source => runWithActivity(message, action, source);
-  const submit = (message: string, action: () => unknown): Action => (source, event) =>
-    runWithActivity(message, action, (event as SubmitEvent).submitter || source.querySelector<HTMLElement>('button[type=submit]'));
+  const busy = (message: () => string, action: () => unknown): Action =>
+    source => runWithActivity(message(), action, source);
+  const submit = (message: () => string, action: () => unknown): Action => (source, event) => {
+    if (!validateRequiredFields(source as HTMLFormElement)) return;
+    return runWithActivity(message(), action, (event as SubmitEvent).submitter || source.querySelector<HTMLElement>('button[type=submit]'));
+  };
   const actions: Record<string, Action> = {
     showPage: source => navigate(source.dataset.page as Page),
     openAllWords: () => {
@@ -150,14 +164,24 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
       if (pairSelector.getAttribute('aria-expanded') === 'true') closePairOptions();
       else openPairOptions();
     },
+    changeInterfaceLanguage: () => {
+      const locale = languageSelect.value;
+      if (!isUiLocale(locale) || locale === uiLocale) return;
+      const saved = languagePreference.save(locale);
+      setUiLocale(locale);
+      localizePage();
+      render();
+      add.localize();
+      element('languagePreferenceStatus').textContent = saved ? '' : pageText.languageNotSaved;
+    },
     toggleTheme: () => {
       const dark = !document.body.classList.contains('dark');
       try { theme.save(dark); document.body.classList.toggle('dark', dark); }
       catch (error) { alert(copy.themeSaveFailed + errorMessage(error)); }
     },
     newCard: () => editor.create(), openCard: source => editor.open(source.dataset.edit!),
-    closeModal: () => editor.close(), saveCard: submit(copy.savingCard, () => editor.save()),
-    deleteCard: busy(copy.deletingCard, () => editor.delete()),
+    closeModal: () => editor.close(), saveCard: submit(() => copy.savingCard, () => editor.save()),
+    deleteCard: busy(() => copy.deletingCard, () => editor.delete()),
     openBook: source => { home.openBook(Number(source.dataset.bookIndex)); dictionary.render(); },
     studyBook: source => {
       navigate('study', { id: source.dataset.bookId!, reviewKnown: source.dataset.reviewKnown === 'true', language: application.snapshot.activeLanguage });
@@ -168,13 +192,13 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     editBook: source => books.edit(Number(source.dataset.bookEdit)),
     removeCover: source => books.removeCover(source),
     deleteBook: source => books.deleteBook(Number(source.dataset.bookDelete), source),
-    saveBook: submit(copy.savingBook, () => books.save()),
+    saveBook: submit(() => copy.savingBook, () => books.save()),
     renderLibrary: () => dictionary.render(), flip: () => study.flip(), editCurrent: () => study.editCurrent(),
     selectStudyBook: source => study.selectBook((source as HTMLSelectElement).value),
     selectStudyDirection: source => study.selectDirection(source.dataset.studyDirection === 'reverse' ? 'reverse' : 'forward'),
     toggleStudyMode: () => study.toggleReviewMode(),
     rate: source => runWithActivity(copy.savingReview, () => study.rate(source.dataset.remembered === 'true'), source),
-    showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(copy.preparingExample, () => help.downloadExample()),
+    showImportHelp: () => help.showImportHelp(), downloadImportExample: busy(() => copy.preparingExample, () => help.downloadExample()),
     loadImport: source => loadImport(source as HTMLInputElement),
     chooseImportImage: source => add.chooseImage(Number(source.dataset.row)),
     removeImportImage: source => add.removeImage(Number(source.dataset.row)),
@@ -191,11 +215,25 @@ export function mountApp(application: VocabularyApplication, theme: ThemePrefere
     },
     importChoice: source => add.showChoice(Number(source.dataset.choice)),
     applyBulkImport: () => add.applyBulk(), cancelImport: () => add.cancel(),
-    commitImport: busy(copy.importingCards, () => add.commit()),
-    exportData: busy(copy.preparingBackup, () => download('moje-slovicka-backup-v03.json', structuredClone(application.snapshot))),
+    commitImport: busy(() => copy.importingCards, () => add.commit()),
+    exportData: busy(() => copy.preparingBackup, () => download('moje-slovicka-backup-v03.json', structuredClone(application.snapshot))),
     restoreBackup: source => restore(source as HTMLInputElement)
   };
   bindActions(document, actions);
+  document.addEventListener('input', event => {
+    const input = event.target;
+    if ((input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) &&
+        input.form && input.getAttribute('aria-invalid') === 'true') {
+      clearRequiredError(input.form);
+    }
+  });
+  for (const label of document.querySelectorAll<HTMLLabelElement>('label.file')) {
+    label.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      label.querySelector<HTMLInputElement>('input[type=file]')?.click();
+    });
+  }
   pairOptions.addEventListener('click', event => {
     const option = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-pair]') : null;
     if (option) void choosePair(option.dataset.pair);

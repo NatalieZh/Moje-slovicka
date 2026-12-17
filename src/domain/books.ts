@@ -16,11 +16,11 @@ export function cardBookTitle(card: Card, books: readonly Book[]): string {
   return linkedBook(title, books)?.title ?? (title.trim() ? title : '');
 }
 
-export function groupCardsByBook(data: LanguageData, unfiledTitle: string): Map<string, Card[]> {
+export function groupCardsByBook(data: LanguageData): Map<string, Card[]> {
   const books = data.books ?? [];
   const groups = new Map<string, Card[]>();
   for (const card of data.cards) {
-    const title = cardBookTitle(card, books) || unfiledTitle;
+    const title = cardBookTitle(card, books);
     const group = groups.get(title);
     if (group) group.push(card);
     else groups.set(title, [card]);

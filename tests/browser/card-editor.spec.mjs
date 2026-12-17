@@ -28,10 +28,10 @@ test('the part-of-speech menu supports keyboard selection, Escape, scrolling, an
   const menu = dialog.getByRole('listbox', { name: 'Часть речи' });
   await expect(menu.getByRole('option', { selected: true })).toHaveText(/Не указано/);
   expect((await menu.getByRole('option').allTextContents()).slice(1, 5))
-    .toEqual(['podstatné jméno', 'přídavné jméno', 'sloveso', 'příslovce']);
+    .toEqual(['Существительное', 'Прилагательное', 'Глагол', 'Наречие']);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  const adjective = menu.getByRole('option', { name: 'přídavné jméno', exact: true });
+  const adjective = menu.getByRole('option', { name: 'Прилагательное', exact: true });
   await expect(adjective).toBeFocused();
   expect(await adjective.evaluate(node => getComputedStyle(node).outlineStyle)).toBe('solid');
   await page.keyboard.press('Escape');
@@ -42,7 +42,7 @@ test('the part-of-speech menu supports keyboard selection, Escape, scrolling, an
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(trigger).toHaveText(/přídavné jméno/);
+  await expect(trigger).toHaveText(/Прилагательное/);
   await save(page);
   const added = await currentCard(page);
   expect(added.partOfSpeech).toBe('přídavné jméno');

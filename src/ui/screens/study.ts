@@ -48,7 +48,7 @@ export class StudyScreen {
     const snapshot = this.ui.snapshot();
     const { books = [], cards } = snapshot.languages[snapshot.activeLanguage];
     const book = this.bookId && books.find(book => book.id === this.bookId);
-    return book ? cards.filter(card => (cardBookTitle(card, books) || copy.noBook) === book.title) : cards;
+    return book ? cards.filter(card => cardBookTitle(card, books) === book.title) : cards;
   }
   private cardsToReview(cards = this.cardsInScope()) {
     return cards.filter(card => {

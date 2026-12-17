@@ -595,3 +595,13 @@ body.dark .field select {
 .card-image-actions .secondary { min-height: 40px; padding: 5px 9px; font-size: 13px; }
 .card-image-error { color: var(--danger); }
 .card-image-error:empty { margin-top: -5px; }
+
+.settings-panel { max-width: 430px; }
+.settings-panel .field { margin: 0; }
+.nav { grid-template-columns: repeat(6, minmax(min-content, 1fr)); }
+:is(#interfaceLanguage, label.file):focus-visible {
+  outline: 3px solid #dcaa7d;
+  outline-offset: 2px;
+}
+.field-error { color: var(--danger); }
+#languagePreferenceStatus:empty { margin: 0; }
