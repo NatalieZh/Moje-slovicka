@@ -96,6 +96,10 @@ async function compare(page, reference, label, testInfo, selector) {
     if (['home', 'book editor'].includes(label)) {
       screenshotStyle += ' #home .stats, #home .home-progress, #books { display: none !important; }';
     }
+    if (label === 'card editor') {
+      // Issue #51 replaces these controls. Compare the rest of the editor to the historical layout.
+      screenshotStyle += ' #editForm .field:has(#ePart, #imageUpload) { display: none !important; }';
+    }
     const actual = await stableScreenshot(page, selector, screenshotStyle);
     const expected = await stableScreenshot(reference, selector, screenshotStyle);
     await testInfo.attach(label + ' (app)', { body: actual, contentType: 'image/png' });

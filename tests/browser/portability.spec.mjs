@@ -20,6 +20,9 @@ test('a downloaded backup restores both Czech dictionaries, both directions, and
   const snapshot = vocabulary();
   const card = snapshot.languages.cs.cards[0];
   card.note = 'Synthetic backup round-trip';
+  card.partOfSpeech = '  legacy grammatical label  ';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>';
+  card.image = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
   card.reviews[0].remembered = false;
   card.reverseReview = { known: 1, reviews: [{ time: '2026-01-02T12:00:00.000Z', remembered: true }] };
   snapshot.languages.cs.books[0].author = 'Synthetic author';

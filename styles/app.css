@@ -515,3 +515,83 @@ body.dark .field select {
     margin-inline-start: auto;
   }
 }
+
+.card-part, .card-image-field { grid-template-columns: minmax(0, 1fr); }
+.card-part-picker { position: relative; }
+.card-part-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.card-part-trigger[aria-expanded="true"] { border-color: var(--green); }
+.card-part-trigger[aria-expanded="true"] .picker-chevron { transform: rotate(180deg); }
+.card-part-options {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: calc(100% + 5px);
+  max-height: min(20rem, var(--card-part-space));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #172a2430;
+}
+.card-part-options.opens-above { top: auto; bottom: calc(100% + 5px); }
+.card-part-options button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.card-part-options button:hover,
+.card-part-options button[aria-selected="true"] { background: var(--soft); }
+.card-part-options button[aria-selected="true"] { font-weight: 700; }
+.card-part-options button:focus-visible { outline-offset: -3px; }
+.card-part-check { color: var(--green); }
+.card-image-upload { background: var(--soft); color: var(--green); }
+.card-image-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.card-image-field [hidden] { display: none; }
+.card-image-preview img {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.card-image-details { flex: 1 1 75px; min-width: 0; }
+.card-image-details strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-image-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.card-image-actions .secondary { min-height: 40px; padding: 5px 9px; font-size: 13px; }
+.card-image-error { color: var(--danger); }
+.card-image-error:empty { margin-top: -5px; }
