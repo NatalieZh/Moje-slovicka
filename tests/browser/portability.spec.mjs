@@ -144,9 +144,9 @@ test('Help downloads the bundled AI Skill with internet requests blocked', async
   await page.goto('/');
   await page.locator('[data-p=help]').click();
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('link', { name: /Скачать AI Skill v0.7/ }).click();
+  await page.getByRole('link', { name: /Скачать AI Skill v0\.8/ }).click();
   const download = await downloadEvent;
-  const bundledArchive = 'moje_slovicka_AI_Skill_v0_7.zip';
+  const bundledArchive = 'moje_slovicka_AI_Skill_v0_8.zip';
   expect(download.suggestedFilename()).toBe(bundledArchive);
   expect(await readFile(await download.path())).toEqual(await readFile(new URL('../../' + bundledArchive, import.meta.url)));
   expect(externalRequests).toEqual([]);

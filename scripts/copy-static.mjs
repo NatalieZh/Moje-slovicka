@@ -19,7 +19,7 @@ await writeFile(resolve(output, 'index.html'), html);
 await cp(resolve(root, 'styles'), resolve(output, 'styles'), { recursive: true });
 await mkdir(resolve(output, 'ai-skills'), { recursive: true });
 for (const file of [
-  'moje_slovicka_AI_Skill_v0_7.zip',
+  'moje_slovicka_AI_Skill_v0_8.zip',
   'moje_slovicka_AI_Illustration_Generator_v0_1.zip'
 ]) {
   await copyFile(resolve(root, file), resolve(output, 'ai-skills', file));

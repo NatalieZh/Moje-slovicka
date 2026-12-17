@@ -102,6 +102,40 @@ test('a preview stays bound to its dictionary and rejects a mismatched file lang
   assert.equal(snapshot.languages.cs.cards[0].translation, 'новый перевод'); assert.deepEqual(snapshot.languages.en.cards, []);
 });
 
+test('v0.8 batches from the same Czech input import only into the declared dictionary', () => {
+  const snapshot = vocabulary();
+  snapshot.languages['cs-uk'] = { cards: [], books: [] };
+  const czechCards = [
+    { word: 'kotce', lemma: 'kotec', gender: 'ten', partOfSpeech: 'podstatné jméno', context: 'Pes vyběhl z kotce.' },
+    { word: 'štrádoval', lemma: 'štrádovat', partOfSpeech: 'sloveso', context: 'Pak štrádoval po zahradě.' }
+  ];
+  const cases = [
+    { pair: 'cs-ru', destination: 'cs', other: 'cs-uk', noun: 'вольер', verb: 'шагал', note: 'Разговорное слово, передаёт бодрую, уверенную походку.' },
+    { pair: 'cs-uk', destination: 'cs-uk', other: 'cs', noun: 'вольєр', verb: 'крокував', note: 'Розмовне слово, підкреслює бадьору, впевнену ходу.' }
+  ];
+  for (const { pair, destination, other, noun, verb, note } of cases) {
+    const common = { book: 'Ukázková stránka', image: '' };
+    const cards = [
+      { ...czechCards[0], ...common, translation: noun },
+      { ...czechCards[1], ...common, translation: verb, note }
+    ];
+    const file = parseCardFile({ version: 1, dictionaryPair: pair, cards });
+    assert.throws(() => createImportPreview(file, other, snapshot), /Язык файла/);
+    const plan = createImportPreview(file, destination, snapshot);
+    const otherBefore = structuredClone(snapshot.languages[other]);
+    let index = 0;
+    assert.deepEqual(applyImportPlan(snapshot, plan, ['add', 'add'], () => pair + '-' + ++index), {
+      created: 2, updated: 0, skipped: 0
+    });
+    assert.deepEqual(snapshot.languages[other], otherBefore);
+    for (const [index, card] of cards.entries()) {
+      const saved = snapshot.languages[destination].cards.find(saved => saved.id === pair + '-' + (index + 1));
+      assert.ok(saved);
+      for (const [field, value] of Object.entries(card)) assert.equal(saved[field], value);
+    }
+  }
+});
+
 test('pair metadata accepts legacy aliases, rejects conflicts, and scopes matching and updates', () => {
   const cards = [incoming({ translation: 'вольєра' })];
   const snapshot = vocabulary();
