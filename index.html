@@ -4,11 +4,21 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>{{title}}</title>
+    <link rel="icon" href="./assets/favicon.ico" sizes="16x16 32x32">
     <link rel="stylesheet" href="./styles/app.css">
 </head>
 <body>
     <main class="app">
-        <header class="top"><div class="brand"><span lang="cs">{{brand}}</span><small id="brandTagline" data-i18n="tagline">{{tagline}}</small></div><div class="topright"><div id="dictionaryPicker" class="dictionary-picker"><button id="dictionaryPair" class="smallbtn dictionary-trigger" type="button" data-click="changeLanguage" aria-label="{{dictionarySelectHint}}" data-i18n-aria-label="dictionarySelectHint" aria-haspopup="listbox" aria-expanded="false" aria-controls="dictionaryOptions"><span id="dictionaryPairValue"></span><span class="picker-chevron" aria-hidden="true">▾</span></button><div id="dictionaryOptions" class="dictionary-options" role="listbox" aria-label="{{dictionaryPairLabel}}" data-i18n-aria-label="dictionaryPairLabel" hidden></div></div><button id="themeBtn" class="smallbtn" data-click="toggleTheme" aria-label="{{themeToggle}}" data-i18n-aria-label="themeToggle">☾</button></div></header>
+        <header class="top">
+            <div class="brand">
+                <img class="brand-icon" src="./assets/app-icon.webp" width="36" height="36" alt="">
+                <div>
+                    <span lang="cs">{{brand}}</span>
+                    <small id="brandTagline" data-i18n="tagline">{{tagline}}</small>
+                </div>
+            </div>
+            <div class="topright"><div id="dictionaryPicker" class="dictionary-picker"><button id="dictionaryPair" class="smallbtn dictionary-trigger" type="button" data-click="changeLanguage" aria-label="{{dictionarySelectHint}}" data-i18n-aria-label="dictionarySelectHint" aria-haspopup="listbox" aria-expanded="false" aria-controls="dictionaryOptions"><span id="dictionaryPairValue"></span><span class="picker-chevron" aria-hidden="true">▾</span></button><div id="dictionaryOptions" class="dictionary-options" role="listbox" aria-label="{{dictionaryPairLabel}}" data-i18n-aria-label="dictionaryPairLabel" hidden></div></div><button id="themeBtn" class="smallbtn" data-click="toggleTheme" aria-label="{{themeToggle}}" data-i18n-aria-label="themeToggle">☾</button></div>
+        </header>
         <section class="page active" id="home">
             <div class="intro"><div class="eyebrow" data-i18n="homeEyebrow">{{homeEyebrow}}</div><h1 data-i18n="homeTitle">{{homeTitle}}</h1><p class="muted" data-i18n="homeIntro">{{homeIntro}}</p></div>
             <div class="hero"><span style="font-size:11px;letter-spacing:1px" data-i18n="heroEyebrow">{{heroEyebrow}}</span><strong data-i18n="heroTitle">{{heroTitle}}</strong><button class="btn" data-click="showPage" data-page="study" data-i18n="startStudy">{{startStudy}}</button></div>

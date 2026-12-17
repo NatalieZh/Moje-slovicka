@@ -35,6 +35,19 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   overflow-wrap: anywhere;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 22%;
+}
+
 .topright {
   flex-shrink: 0;
 }
@@ -55,10 +68,16 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
 .dictionary-option:hover, .dictionary-option[aria-selected="true"] { background: var(--soft); }
 .dictionary-option:focus-visible { outline: 2px solid #dcaa7d; outline-offset: -2px; }
 
-@media (max-width: 360px) {
-  .brand { font-size: 20px; }
+@media (max-width: 399px) {
+  .brand { font-size: 20px; gap: 6px; }
+  .brand-icon { width: 28px; height: 28px; }
   .brand small { letter-spacing: 0.5px; }
   .topright .smallbtn { padding-inline: 8px; }
+}
+
+@media (max-width: 340px) {
+  .brand { font-size: 18px; gap: 5px; }
+  .brand-icon { width: 22px; height: 22px; }
 }
 
 .home-progress {

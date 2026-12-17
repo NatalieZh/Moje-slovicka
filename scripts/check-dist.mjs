@@ -19,6 +19,7 @@ const source = resolve(root, 'src');
 const output = resolve(root, 'dist');
 const allowed = new Set([
   'index.html', '.nojekyll', 'styles/app.css',
+  'assets/app-icon.webp', 'assets/favicon.ico',
   'ai-skills/moje_slovicka_AI_Skill_v0_8.zip',
   'ai-skills/moje_slovicka_AI_Illustration_Generator_v0_1.zip'
 ]);

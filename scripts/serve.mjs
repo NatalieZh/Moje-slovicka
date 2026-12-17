@@ -15,7 +15,9 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.zip': 'application/zip'
+  '.zip': 'application/zip',
+  '.webp': 'image/webp',
+  '.ico': 'image/vnd.microsoft.icon'
 };
 
 createServer(async (request, response) => {

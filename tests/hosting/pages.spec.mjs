@@ -9,7 +9,21 @@ test('repository subpath loads the app, preserves edits on reload, and downloads
   page.on('pageerror', error => failed.push(error.message));
   page.on('requestfailed', request => failed.push(request.url()));
   page.on('response', response => { if (!response.ok()) failed.push(response.url()); });
+  const logoUrl = new URL('assets/app-icon.webp', baseURL).href;
+  const logoLoaded = page.waitForResponse(response => response.url() === logoUrl);
   await page.goto('./');
+  expect((await logoLoaded).ok()).toBe(true);
+  const logo = page.locator('.brand img');
+  await expect(logo).toHaveAttribute('alt', '');
+  expect(await logo.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+
+  const favicon = page.locator('link[rel="icon"]');
+  await expect(favicon).toHaveAttribute('href', './assets/favicon.ico');
+  const faviconUrl = await favicon.evaluate(link => link.href);
+  expect(faviconUrl).toBe(new URL('assets/favicon.ico', baseURL).href);
+  const faviconResponse = await page.request.get(faviconUrl);
+  expect(faviconResponse.ok()).toBe(true);
+  expect(faviconResponse.headers()['content-type']).toBe('image/vnd.microsoft.icon');
   await expect(page.locator('#total')).toHaveText('1');
   expect(await page.locator('.app').evaluate(node => getComputedStyle(node).maxWidth)).toBe('900px');
   for (const screen of ['library', 'import', 'study', 'help', 'home']) {
