@@ -1,36 +1,46 @@
 interface LanguageConfiguration {
-  name: string;
-  locale: string;
+  pair: string;
+  locale: 'cs' | 'en';
+  translation: 'ru' | 'uk';
   nounPart: RegExp;
   nounArticles: readonly string[];
 }
 
+const czech = {
+  locale: 'cs',
+  nounPart: /podstatn|substantiv|\bnoun\b/,
+  nounArticles: ['ten', 'ta', 'to'] as readonly string[]
+} as const;
+
+// Keys identify stored collections. Pair IDs identify the dictionary in files and UI.
 export const learningLanguages = {
-  cs: {
-    name: 'Čeština',
-    locale: 'cs',
-    nounPart: /podstatn|substantiv|\bnoun\b/,
-    nounArticles: ['ten', 'ta', 'to']
-  },
+  cs: { ...czech, pair: 'cs-ru', translation: 'ru' },
+  'cs-uk': { ...czech, pair: 'cs-uk', translation: 'uk' },
   en: {
-    name: 'English',
+    pair: 'en-ru',
     locale: 'en',
+    translation: 'ru',
     nounPart: /\bnoun\b/,
     nounArticles: [] as readonly string[]
   }
-} satisfies Record<string, LanguageConfiguration>;
+} as const satisfies Record<string, LanguageConfiguration>;
 
 export type LearningLanguage = keyof typeof learningLanguages;
+export type DictionaryPair = (typeof learningLanguages)[LearningLanguage]['pair'];
 export const defaultLearningLanguage = 'cs' satisfies LearningLanguage;
 export const learningLanguageIds = Object.keys(learningLanguages) as LearningLanguage[];
+export const selectableLearningLanguages = ['cs', 'cs-uk'] as const satisfies readonly LearningLanguage[];
 
 export function isLearningLanguage(value: unknown): value is LearningLanguage {
   return typeof value === 'string' && Object.hasOwn(learningLanguages, value);
 }
 
-export function nextLearningLanguage(current: LearningLanguage): LearningLanguage {
-  const index = learningLanguageIds.indexOf(current);
-  return learningLanguageIds[(index + 1) % learningLanguageIds.length];
+export function dictionaryLanguageForPair(pair: unknown): LearningLanguage | undefined {
+  return learningLanguageIds.find(language => learningLanguages[language].pair === pair);
+}
+
+export function hasReverseStudy(language: LearningLanguage): boolean {
+  return learningLanguages[language].locale === 'cs';
 }
 
 const collators = new Map<LearningLanguage, Intl.Collator>();

@@ -1,6 +1,6 @@
-import type { VocabularySnapshot } from '../domain/snapshot.js';
+import type { StoredVocabularySnapshot, VocabularySnapshot } from '../domain/snapshot.js';
 
 export interface VocabularyRepository {
-  load(): Promise<VocabularySnapshot>;
+  load(): Promise<StoredVocabularySnapshot>;
   save(snapshot: VocabularySnapshot): Promise<void>;
 }

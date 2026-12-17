@@ -102,6 +102,27 @@ test('a preview stays bound to its dictionary and rejects a mismatched file lang
   assert.equal(snapshot.languages.cs.cards[0].translation, 'новый перевод'); assert.deepEqual(snapshot.languages.en.cards, []);
 });
 
+test('pair metadata accepts legacy aliases, rejects conflicts, and scopes matching and updates', () => {
+  const cards = [incoming({ translation: 'вольєра' })];
+  const snapshot = vocabulary();
+  const original = structuredClone(snapshot.languages.cs);
+  snapshot.languages['cs-uk'] = { cards: [{ ...original.cards[0], id: 'uk-1' }] };
+  assert.equal(parseCardFile({ version: 1, cards, language: 'cs', dictionaryPair: 'cs-ru' }).dictionaryPair, 'cs-ru');
+  assert.equal(parseCardFile({ version: 1, cards, language: 'en' }).dictionaryPair, 'en-ru');
+  assert.throws(() => parseCardFile({ version: 1, cards, language: 'cs', dictionaryPair: 'cs-uk' }), /разные словари/);
+  assert.throws(() => parseCardFile({ version: 1, cards, dictionaryPair: 'uk-cs' }), /dictionaryPair/);
+  assert.throws(() => createImportPreview(parseCardFile(cards), 'cs-uk', snapshot), /dictionaryPair/);
+
+  const file = parseCardFile({ version: 1, cards, dictionaryPair: 'cs-uk' });
+  assert.throws(() => createImportPreview(file, 'cs', snapshot), /Чешский ↔ украинский/);
+  const plan = createImportPreview(file, 'cs-uk', snapshot);
+  assert.deepEqual(plan.rows[0].candidates.map(card => card.id), ['uk-1']);
+  assert.throws(() => applyImportPlan(snapshot, plan, ['update:card-1'], () => 'unused'), /совпадение больше недоступно/);
+  applyImportPlan(snapshot, plan, ['update:uk-1'], () => 'unused');
+  assert.deepEqual(snapshot.languages.cs, original);
+  assert.deepEqual(snapshot.languages['cs-uk'].cards[0], { ...original.cards[0], id: 'uk-1', translation: 'вольєра' });
+});
+
 test('a stale preview cannot overwrite edited/deleted/restored cards', () => {
   for (const change of [
     snapshot => { snapshot.languages.cs.cards[0].note = 'edited'; },
@@ -123,10 +144,11 @@ test('failed batch persistence keeps the preview reusable and excludes all chang
     readOriginal() { return JSON.stringify(this.data); }
   };
   const app = new VocabularyApplication(repository, () => 'created'); await app.load();
+  const stored = structuredClone(repository.data);
   const original = structuredClone(app.snapshot), plan = preview(app.snapshot, [incoming(), incoming({ word: 'new', context: 'New.' })]);
   const choices = ['update:card-1', 'add'], counts = { created: 0, updated: 0, skipped: 0 };
   await assert.rejects(app.commit(() => app.commands.importCards(plan, choices, counts)), /Quota failure/);
-  assert.deepEqual(app.snapshot, original); assert.deepEqual(repository.data, original);
+  assert.deepEqual(app.snapshot, original); assert.deepEqual(repository.data, stored);
   repository.fail = false;
   await app.commit(() => app.commands.importCards(plan, choices, counts));
   assert.deepEqual(counts, { created: 1, updated: 1, skipped: 0 });

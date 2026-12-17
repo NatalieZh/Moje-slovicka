@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { vocabulary } from '../fixtures/vocabulary.mjs';
+import { selectDictionary } from './vocabulary-fixture.mjs';
 
 async function seed(context, snapshot = vocabulary()) {
   await context.addInitScript(data => {
@@ -73,9 +74,9 @@ test('book navigation, Czech sorting, filters, keyboard study and language switc
   await face.focus(); await face.press('Enter');
   await expect(face.locator('h2')).toHaveText('вольера');
   await face.press('Space'); await expect(face.locator('h2')).toHaveText('kotce');
-  await page.locator('#langBtn').click(); await expect(page.locator('#studyLabel')).toHaveText('Пока нет слов для повторения');
-  await page.locator('#langBtn').click(); await expect(face.locator('h2')).toHaveText('kotce');
-  expect((await stored(page)).languages).toEqual(snapshot.languages);
+  await selectDictionary(page, 'cs-uk'); await expect(page.locator('#studyLabel')).toHaveText('Пока нет слов для повторения');
+  await selectDictionary(page, 'cs-ru'); await expect(face.locator('h2')).toHaveText('kotce');
+  expect((await stored(page)).languages).toEqual({ ...snapshot.languages, 'cs-uk': { cards: [], books: [] } });
 });
 
 test('the themed book menu opens and selects a book with the keyboard', async ({ page, context }) => {
@@ -222,8 +223,9 @@ test('Czech and Russian study directions keep independent queues and review hist
   await expect(face).toBeHidden();
   await page.getByRole('button', { name: 'Повторить знакомые', exact: true }).click();
   await expect(face.locator('h2')).toHaveText(original.translation);
-  await page.locator('#langBtn').click();
-  await expect(reverse).toBeHidden();
+  await selectDictionary(page, 'cs-uk');
+  await expect(page.getByRole('button', { name: /UK → CZ/ })).toHaveText('UK → CZ К изучению: 0');
+  await expect(page.getByRole('button', { name: /CZ → UK/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('home shows progress per direction and opens study for the selected book', async ({ page, context }) => {
@@ -295,10 +297,10 @@ test('home shows progress per direction and opens study for the selected book', 
   await expect(homeForward).toHaveText('2 из 2');
   await expect(homeReverse).toHaveText('1 из 2');
 
-  await page.locator('#langBtn').click();
-  await expect(knownSummary).toBeHidden();
-  await expect(page.locator('#known')).toBeVisible();
-  await expect(page.locator('#learning')).toHaveText('0');
+  await selectDictionary(page, 'cs-uk');
+  await expect(knownSummary).toBeVisible();
+  await expect(homeForward).toHaveText('0 из 0');
+  await expect(homeReverse).toHaveText('0 из 0');
 });
 
 test('known review respects the book and returns forgotten cards to learning', async ({ page, context }) => {
@@ -519,18 +521,18 @@ test('card and cover uploads accept raster images and SVG is reserved for cards'
 });
 
 
-test('dictionary language changes grammar and sorting independently of Russian UI and theme', async ({ page, context }) => {
+test('both Czech dictionaries use Czech grammar and sorting independently of Russian UI and theme', async ({ page, context }) => {
   const snapshot = vocabulary();
   const czech = snapshot.languages.cs.cards[0];
   snapshot.languages.cs.cards.push(
     { ...czech, id: 'cs-chata', word: 'chatu', lemma: 'chata', gender: 'ta' },
     { ...czech, id: 'cs-hrad', word: 'hradu', lemma: 'hrad', gender: 'ten' }
   );
-  snapshot.languages.en = {
-    books: [{ id: 'book-en', title: 'English book', author: '', cover: '' }],
+  snapshot.languages['cs-uk'] = {
+    books: [{ id: 'book-uk', title: 'Книга', author: '', cover: '' }],
     cards: [
-      { ...czech, id: 'en-hall', word: 'halls', lemma: 'hall', partOfSpeech: 'noun', gender: 'ten', book: 'English book' },
-      { ...czech, id: 'en-chalet', word: 'chalets', lemma: 'chalet', partOfSpeech: 'noun', gender: 'ta', book: 'English book' }
+      { ...czech, id: 'uk-hrad', word: 'hradu', lemma: 'hrad', gender: 'ten', translation: 'замку', book: 'Книга' },
+      { ...czech, id: 'uk-chata', word: 'chatu', lemma: 'chata', gender: 'ta', translation: 'хатину', book: 'Книга' }
     ]
   };
   await seed(context, snapshot);
@@ -543,30 +545,67 @@ test('dictionary language changes grammar and sorting independently of Russian U
   await expect(tagline).toHaveText('slova s příběhem');
   await expect(tagline).toHaveAttribute('lang', 'cs');
   const brandColor = await brand.evaluate(node => getComputedStyle(node).color);
-  const czechFlag = page.getByRole('button', { name: 'Čeština', exact: true }).locator('svg[data-language="cs"]');
-  const englishFlag = page.getByRole('button', { name: 'English', exact: true }).locator('svg[data-language="en"]');
-  await expect(czechFlag).toBeVisible();
-
-  await page.locator('#langBtn').click();
-  await expect(englishFlag).toBeVisible();
-  await expect(tagline).toHaveText('words worth keeping');
-  await expect(tagline).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#wordList strong')).toHaveText(['chalet', 'hall']);
-  await expect(page.locator('#wordList')).toContainText('В книге: halls');
+  await selectDictionary(page, 'cs-uk');
+  await expect(tagline).toHaveText('slova s příběhem');
+  await expect(tagline).toHaveAttribute('lang', 'cs');
+  await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata']);
+  await expect(page.locator('#wordList')).toContainText('В книге: hradu');
   await expect(page.locator('#library h1')).toHaveText('Все слова');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page.locator('body')).toHaveClass(/dark/);
   expect(await brand.evaluate(node => getComputedStyle(node).color)).toBe(brandColor);
-  expect(await stored(page)).toEqual({ ...snapshot, activeLanguage: 'en' });
+  expect(await stored(page)).toEqual({ ...snapshot, activeLanguage: 'cs-uk' });
 
   await page.reload();
-  await expect(englishFlag).toBeVisible();
-  await expect(tagline).toHaveText('words worth keeping');
+  await expect(page.locator('#dictionaryPair')).toHaveAttribute('aria-description', 'Чешский ↔ украинский');
   await expect(page.locator('body')).toHaveClass(/dark/);
-  await page.locator('#langBtn').click();
-  await expect(czechFlag).toBeVisible();
+  await selectDictionary(page, 'cs-ru');
   await expect(tagline).toHaveText('slova s příběhem');
   await page.locator('[data-p=library]').click();
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
   expect(await stored(page)).toEqual(snapshot);
+});
+
+test('dictionary picker supports keyboard, Escape, touch-sized options, and light/dark styles', async ({ page }) => {
+  await page.goto('/');
+  const trigger = page.locator('#dictionaryPair');
+  await expect(trigger).toHaveAttribute('aria-label', 'Выбрать словарь');
+  await expect(trigger).toHaveAttribute('aria-description', 'Чешский ↔ русский');
+  await expect(trigger.locator('[data-language]')).toHaveCount(2);
+  await expect(trigger).toBeEnabled();
+  await trigger.press('ArrowDown');
+  await expect(page.locator('#dictionaryOptions')).toBeVisible();
+  await expect(page.locator('#pair-cs-ru')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#pair-cs-uk')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#pair-cs-ru')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#pair-cs-uk')).toBeFocused();
+  await expect(page.locator('#dictionaryOptions')).toBeVisible();
+  const uk = page.getByRole('option', { name: 'Чешский ↔ украинский', exact: true });
+  await expect(uk.locator('[data-language]')).toHaveCount(2);
+  await expect(uk.locator('[data-language=uk]')).toBeVisible();
+  await expect(uk).toHaveAttribute('aria-selected', 'false');
+  await page.locator('#pair-cs-uk').press('Escape');
+  await expect(page.locator('#dictionaryOptions')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-description', 'Чешский ↔ русский');
+  for (const pair of ['cs-uk', 'cs-ru']) {
+    await trigger.click();
+    await expect(page.locator('#dictionaryOptions')).toBeVisible();
+    const option = page.locator('#pair-' + pair);
+    expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    if (pair === 'cs-uk') await option.press('Enter');
+    else await option.click();
+    await expect(trigger).toHaveAttribute('aria-description', pair === 'cs-ru' ? 'Чешский ↔ русский' : 'Чешский ↔ украинский');
+    await page.reload();
+    await expect(trigger).toHaveAttribute('aria-description', pair === 'cs-ru' ? 'Чешский ↔ русский' : 'Чешский ↔ украинский');
+    if (pair === 'cs-ru') await expect(trigger.locator('[data-language=ru]')).toBeVisible();
+    else await expect(trigger.locator('[data-language=uk]')).toBeVisible();
+  }
+  const light = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
+  await page.locator('#themeBtn').click();
+  const dark = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(dark).not.toBe(light);
 });

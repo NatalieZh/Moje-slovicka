@@ -22,11 +22,13 @@ export class AddScreen {
   cancel(): void { this.preview = undefined; element('importPreview').innerHTML = ''; }
 
   updateTargetNotice(): void {
+    const { activeLanguage } = this.ui.snapshot();
+    element('importDictionary').textContent = copy.importTarget(copy.dictionaryNames[learningLanguages[activeLanguage].pair]);
     const notice = document.getElementById('importTargetWarning');
     if (!notice || !this.preview) return;
-    const mismatch = this.ui.snapshot().activeLanguage !== this.preview.language;
+    const mismatch = activeLanguage !== this.preview.language;
     notice.classList.toggle('hidden', !mismatch);
-    notice.textContent = mismatch ? copy.previewLanguageMismatch(learningLanguages[this.preview.language].name) : '';
+    notice.textContent = mismatch ? copy.previewLanguageMismatch(copy.dictionaryNames[learningLanguages[this.preview.language].pair]) : '';
   }
 
   private imageControls(index: number, image?: string): string {
@@ -71,7 +73,7 @@ export class AddScreen {
     if (!preview?.rows.length) { element('importPreview').innerHTML = ''; return; }
     const count = preview.rows.filter(row => row.candidates.length).length;
     element('importPreview').innerHTML = `<div class="panel"><h3>${copy.previewTitle(preview.rows.length)}</h3>` +
-      `<p class="notice">${copy.previewDictionary(learningLanguages[preview.language].name)}</p><p id="importTargetWarning" class="warning hidden" aria-live="polite"></p>` +
+      `<p class="notice">${copy.previewDictionary(copy.dictionaryNames[learningLanguages[preview.language].pair])}</p><p id="importTargetWarning" class="warning hidden" aria-live="polite"></p>` +
       `<p class="notice">${copy.importBulkHint}</p><div class="field"><label for="bulkChoice">${copy.importBulkLabel}</label><div class="flex"><select id="bulkChoice" style="flex:1;min-width:170px"><option value="update">${copy.importBulkUpdate}</option><option value="add">${copy.importBulkAdd}</option><option value="skip">${copy.importBulkSkip}</option></select><button class="secondary" data-click="applyBulkImport">${copy.importBulkApply}</button></div></div><p id="importBulkResult" class="notice" aria-live="polite"></p><p class="notice">${copy.importMatches(count)}</p>` +
       preview.rows.map((row, index) => {
         const card = row.fields, choice = defaultChoice(row);
@@ -116,7 +118,7 @@ export class AddScreen {
     const preview = this.preview;
     if (!preview) return;
     if (this.ui.snapshot().activeLanguage !== preview.language) {
-      alert(copy.importSwitchBack(learningLanguages[preview.language].name)); return;
+      alert(copy.importSwitchBack(copy.dictionaryNames[learningLanguages[preview.language].pair])); return;
     }
     const choices = preview.rows.map((_, index) => document.querySelector<HTMLSelectElement>(`[data-choice="${index}"]`)?.value || 'skip');
     const counts: ImportCounts = { created: 0, updated: 0, skipped: 0 };

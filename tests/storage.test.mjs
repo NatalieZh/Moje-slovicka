@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LocalStorageRepository, VOCABULARY_KEY, LEGACY_KEY } from '../dist/js/infrastructure/local-storage-repository.js';
 import { VocabularySession } from '../dist/js/application/vocabulary-session.js';
+import { openSnapshot } from '../dist/js/domain/snapshot.js';
 import { vocabulary } from './fixtures/vocabulary.mjs';
 
 class MemoryStorage {
@@ -38,12 +39,27 @@ test('valid load preserves IDs, extra fields and mismatched historical counts wi
   assert.equal(storage.writes.length, 0);
 });
 
+test('opening a legacy English selection supplies an empty Czech–Ukrainian dictionary without modifying stored data', async () => {
+  const { storage, repository } = setup();
+  const legacy = vocabulary();
+  legacy.activeLanguage = 'en';
+  legacy.languages.en.cards.push({ ...legacy.languages.cs.cards[0], id: 'en-card', word: 'kennel' });
+  storage.values.set(VOCABULARY_KEY, JSON.stringify(legacy));
+  const opened = openSnapshot(await repository.load());
+  assert.equal(opened.activeLanguage, 'cs');
+  assert.deepEqual(opened.languages, { ...legacy.languages, 'cs-uk': { cards: [], books: [] } });
+  assert.deepEqual(await repository.load(), legacy);
+  assert.equal(storage.writes.length, 0);
+});
+
 const invalid = [
   ['broken JSON', '{broken'],
   ['null', 'null'],
   ['empty object', '{}'],
   ['unsupported version', JSON.stringify({ ...vocabulary(), version: 3 })],
   ['invalid active language', JSON.stringify({ ...vocabulary(), activeLanguage: 'de' })],
+  ['selected Ukrainian dictionary is missing', JSON.stringify({ ...vocabulary(), activeLanguage: 'cs-uk' })],
+  ['Ukrainian data is invalid', JSON.stringify({ ...vocabulary(), languages: { ...vocabulary().languages, 'cs-uk': null } })],
   ['cards are not an array', JSON.stringify({ ...vocabulary(), languages: { cs: { cards: {} }, en: { cards: [] } } })]
 ];
 for (const [name, raw] of invalid) {

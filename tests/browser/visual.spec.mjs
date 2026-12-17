@@ -78,11 +78,6 @@ async function matchesPixels(page, actual, expected) {
 
 async function compare(page, reference, label, testInfo, selector) {
   await test.step(label, async () => {
-    // The historical app redraws the language button when navigating.
-    const languageButton = await page.locator('#langBtn').innerHTML();
-    await reference.locator('#langBtn').evaluate((button, markup) => {
-      button.innerHTML = markup;
-    }, languageButton);
     const heights = await page.locator('.secondary:visible').evaluateAll(buttons =>
       buttons.map(button => button.offsetHeight)
     );
@@ -95,6 +90,7 @@ async function compare(page, reference, label, testInfo, selector) {
       .studyface { border-color: var(--line) !important; }
       .nav button b { width: auto !important; }
       .field select { appearance: auto !important; color-scheme: normal !important; }
+      #dictionaryPicker, #langBtn, #importDictionary, #helpFilePair { display: none !important; }
     `;
     // The compact progress and book actions intentionally differ from the historical home screen.
     if (['home', 'book editor'].includes(label)) {
@@ -134,8 +130,6 @@ for (const theme of ['light', 'dark']) {
         .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
         .book-editor-actions button { padding: 8px 10px; }
         .topright { flex-shrink: 0; }
-        .language-flag { border-radius: 2px; vertical-align: -2px; }
-        body:not(.dark) .language-flag { outline: 1px solid #87938d; }
         @media (max-width: 360px) {
           .brand { font-size: 20px; }
           .brand small { letter-spacing: 0.5px; }

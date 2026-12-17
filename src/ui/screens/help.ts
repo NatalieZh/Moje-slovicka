@@ -1,3 +1,4 @@
+import { learningLanguages } from '../../domain/learning-languages.js';
 import type { UiContext } from '../context.js';
 import { download } from '../dom.js';
 export class HelpScreen {
@@ -7,6 +8,7 @@ export class HelpScreen {
     document.getElementById('importHelp')?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
   downloadExample(): void {
-    download('moje_slovicka_priklad.json', { version: 1, cards: [{ word: 'kárkou', lemma: 'kárka', translation: 'тележкой', context: 'Šel tam se svojí kárkou.', gender: 'ta', partOfSpeech: 'podstatné jméno', book: 'Gump – jsme dvojka' }] });
+    const { pair, translation } = learningLanguages[this.ui.snapshot().activeLanguage];
+    download('moje_slovicka_priklad.json', { version: 1, dictionaryPair: pair, cards: [{ word: 'kárkou', lemma: 'kárka', translation: translation === 'uk' ? 'візком' : 'тележкой', context: 'Šel tam se svojí kárkou.', gender: 'ta', partOfSpeech: 'podstatné jméno', book: 'Gump – jsme dvojka' }] });
   }
 }

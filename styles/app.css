@@ -39,6 +39,22 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
   flex-shrink: 0;
 }
 
+#dictionaryPair:focus-visible {
+  outline: 3px solid #dcaa7d;
+  outline-offset: 2px;
+}
+
+.dictionary-picker { position: relative; }
+.dictionary-trigger { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; }
+.pair-flags { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pair-arrow { color: var(--muted); font-size: 13px; }
+.picker-chevron { margin-left: 1px; color: var(--muted); font-size: 12px; }
+.dictionary-options { position: absolute; z-index: 8; top: calc(100% + 6px); inset-inline: 0; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 10px 28px #0002; }
+.dictionary-options[hidden] { display: none; }
+.dictionary-option { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 11px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.dictionary-option:hover, .dictionary-option[aria-selected="true"] { background: var(--soft); }
+.dictionary-option:focus-visible { outline: 2px solid #dcaa7d; outline-offset: -2px; }
+
 @media (max-width: 360px) {
   .brand { font-size: 20px; }
   .brand small { letter-spacing: 0.5px; }
@@ -318,6 +334,13 @@ dialog.recovery-dialog{border:0;color:var(--ink);width:min(600px,calc(100% - 24p
 .language-flag {
   border-radius: 2px;
   vertical-align: -2px;
+}
+
+.language-flag[data-language="uk"] {
+  display: inline-block;
+  width: 20px;
+  height: 14px;
+  background: linear-gradient(#0057b7 50%, #ffd700 50%);
 }
 
 body:not(.dark) .language-flag {

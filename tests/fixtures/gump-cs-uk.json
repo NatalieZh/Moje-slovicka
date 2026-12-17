@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "dictionaryPair": "cs-uk",
+  "cards": [
+    {
+      "word": "kárkou",
+      "lemma": "kárka",
+      "translation": "візком",
+      "context": "Přijel s malou kárkou.",
+      "gender": "ta",
+      "partOfSpeech": "podstatné jméno",
+      "book": "Gump – jsme dvojka"
+    },
+    {
+      "word": "do útulku",
+      "lemma": "útulek",
+      "translation": "до притулку",
+      "context": "Odvezli psa do útulku.",
+      "book": "Gump – jsme dvojka"
+    },
+    {
+      "word": "kbelík",
+      "lemma": "kbelík",
+      "translation": "відро",
+      "context": "Přinesl kbelík vody.",
+      "gender": "ten",
+      "partOfSpeech": "podstatné jméno",
+      "book": "Gump – jsme dvojka"
+    }
+  ]
+}

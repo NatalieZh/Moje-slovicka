@@ -39,12 +39,13 @@ test('card and book edits preserve identity, extra fields and independent counte
 
 test('failed commands keep committed state and later writes use the last successful data', async () => {
   const { app, repository } = setup(); await app.load();
+  const stored = structuredClone(repository.data);
   const original = structuredClone(app.snapshot), card = original.languages.cs.cards[0];
   repository.fail = true;
   await assert.rejects(app.commit(() => app.commands.deleteCard('cs', card.id)), /Synthetic failure/);
   await assert.rejects(app.commit(() => app.commands.saveBook('cs', { old: card.book, title: 'Unsaved', author: '', cover: null })), /Synthetic failure/);
   await assert.rejects(app.commit(() => app.commands.recordReview('cs', card.id, true)), /Synthetic failure/);
-  assert.deepEqual(app.snapshot, original); assert.deepEqual(repository.data, original);
+  assert.deepEqual(app.snapshot, original); assert.deepEqual(repository.data, stored);
   repository.fail = false;
   await app.commit(() => app.commands.changeLanguage('en'));
   assert.deepEqual(app.snapshot, { ...original, activeLanguage: 'en' });

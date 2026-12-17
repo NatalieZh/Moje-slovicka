@@ -1,5 +1,5 @@
 import { copy } from '../locales/index.js';
-import { isLearningLanguage, learningLanguageIds, type LearningLanguage } from './learning-languages.js';
+import { defaultLearningLanguage, isLearningLanguage, learningLanguageIds, selectableLearningLanguages, type LearningLanguage } from './learning-languages.js';
 export type { LearningLanguage } from './learning-languages.js';
 
 export interface ReviewEvent {
@@ -43,11 +43,15 @@ export interface LanguageData {
   [field: string]: unknown;
 }
 
-export interface VocabularySnapshot {
+export interface StoredVocabularySnapshot {
   version: 2;
   activeLanguage: LearningLanguage;
-  languages: Record<LearningLanguage, LanguageData> & Record<string, unknown>;
+  languages: Record<'cs' | 'en', LanguageData> & Partial<Record<'cs-uk', LanguageData>> & Record<string, unknown>;
   [field: string]: unknown;
+}
+
+export interface VocabularySnapshot extends StoredVocabularySnapshot {
+  languages: Record<LearningLanguage, LanguageData> & Record<string, unknown>;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -88,12 +92,13 @@ function validateReviewProgress(value: Record<string, unknown>, path: string): v
 }
 
 // Validate without normalizing, stripping unknown fields or recomputing progress.
-export function validateSnapshot(value: unknown): asserts value is VocabularySnapshot {
+export function validateSnapshot(value: unknown): asserts value is StoredVocabularySnapshot {
   requireValue(record(value), 'snapshot');
   requireValue(value.version === 2, copy.snapshotVersion);
   requireValue(isLearningLanguage(value.activeLanguage), 'activeLanguage');
   requireValue(record(value.languages), 'languages');
   for (const language of learningLanguageIds) {
+    if (language === 'cs-uk' && !Object.hasOwn(value.languages, language) && value.activeLanguage !== language) continue;
     const data = value.languages[language];
     const path = 'languages.' + language;
     requireValue(record(data) && Array.isArray(data.cards), path + '.cards');
@@ -123,4 +128,14 @@ export function validateSnapshot(value: unknown): asserts value is VocabularySna
       });
     }
   }
+}
+
+// Open old data without rewriting storage, and keep the hidden English collection.
+export function openSnapshot(value: StoredVocabularySnapshot): VocabularySnapshot {
+  return {
+    ...value,
+    activeLanguage: selectableLearningLanguages.some(language => language === value.activeLanguage)
+      ? value.activeLanguage : defaultLearningLanguage,
+    languages: { ...value.languages, 'cs-uk': value.languages['cs-uk'] ?? { cards: [], books: [] } }
+  };
 }

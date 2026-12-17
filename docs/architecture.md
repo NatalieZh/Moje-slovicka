@@ -181,3 +181,21 @@ and noun rules. Switching dictionaries selects the corresponding collection
 and display rules. The version-2 snapshot stores the active dictionary and
 the existing Czech and English collections. Extending dictionary support
 requires a language configuration and compatible snapshot initialization.
+
+## Czech–Ukrainian dictionary (issue #45)
+
+The version-2 snapshot retains `languages.cs` (CZ–RU) and `languages.en`
+(EN–RU). It can also contain `languages["cs-uk"]` (CZ–UK). Opening an older
+snapshot supplies an empty CZ–UK collection in memory. An active `en`
+selection opens CZ–RU and retains the English collection in storage and backups.
+Opening saved data does not write to localStorage. Both Czech dictionaries use
+the current review fields: forward progress lives on the card and reverse
+progress in `reverseReview`.
+
+The version-1 card import uses a root `dictionaryPair` field with the stable
+IDs `cs-ru`, `cs-uk` and `en-ru`. The first code describes `word` and
+`context`. The second describes `translation`. The legacy `language` field accepts `cs`
+and `en` as aliases for `cs-ru` and `en-ru`. Both fields may be present if
+they agree. Untagged files and legacy arrays are treated as `cs-ru`. The
+selected destination must match the file before candidate lookup, and a
+preview can only apply its decisions to that collection.

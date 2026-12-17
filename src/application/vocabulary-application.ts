@@ -1,6 +1,6 @@
 import { copy } from '../locales/index.js';
 import { ensureBooks } from '../domain/books.js';
-import type { VocabularySnapshot } from '../domain/snapshot.js';
+import { openSnapshot, type VocabularySnapshot } from '../domain/snapshot.js';
 import type { VocabularyRepository } from '../ports/vocabulary-repository.js';
 import { VocabularySession } from './vocabulary-session.js';
 import { VocabularyCommands } from './vocabulary-commands.js';
@@ -18,7 +18,7 @@ export class VocabularyApplication {
     return this.actions;
   }
   async load(): Promise<void> {
-    const snapshot = await this.repository.load();
+    const snapshot = openSnapshot(await this.repository.load());
     ensureBooks(snapshot, this.createId);
     this.actions = new VocabularyCommands(new VocabularySession(this.repository, snapshot), this.createId);
     this.current = snapshot;
