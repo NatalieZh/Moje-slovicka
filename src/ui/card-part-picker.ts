@@ -1,11 +1,6 @@
 import { copy } from '../locales/index.js';
 import { element } from './dom.js';
 
-const czechParts = [
-  'podstatné jméno', 'přídavné jméno', 'sloveso', 'příslovce',
-  'zájmeno', 'číslovka', 'předložka', 'spojka', 'částice', 'citoslovce'
-];
-
 export class CardPartPicker {
   private readonly root = element('cardPartPicker');
   private readonly trigger = element<HTMLButtonElement>('ePart');
@@ -37,9 +32,9 @@ export class CardPartPicker {
 
   private setValue(value: string): void {
     this.value = value;
-    const choices: { value: string; label: string; lang?: string }[] = [
+    const choices = [
       { value: '', label: copy.partNotSpecified },
-      ...czechParts.map(part => ({ value: part, label: part, lang: 'cs' })),
+      ...Object.entries(copy.partNames).map(([value, label]) => ({ value, label })),
       { value: 'výraz', label: copy.partExpression }
     ];
     if (!choices.some(choice => choice.value === value)) choices.push({ value, label: value });
@@ -52,11 +47,9 @@ export class CardPartPicker {
       button.setAttribute('aria-selected', String(selected));
       const label = document.createElement('span');
       label.textContent = choice.label;
-      if (choice.lang) label.lang = choice.lang;
       button.append(label);
       if (selected) {
         this.label.textContent = choice.label;
-        this.label.lang = choice.lang ?? '';
         const check = document.createElement('span');
         check.className = 'card-part-check';
         check.setAttribute('aria-hidden', 'true');

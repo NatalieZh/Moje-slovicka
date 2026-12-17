@@ -75,7 +75,7 @@ test('storage access denial still shows recovery and retry works', async ({ page
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('#storageRecovery')).toBeVisible();
-  await expect(page.locator('#storageRecovery')).toContainText('Synthetic access denial');
+  await expect(page.locator('#storageRecovery')).toContainText('Хранилище браузера недоступно.');
   await page.evaluate(() => { window.__denyStorageReads = false; });
   await page.getByRole('button', { name: 'Повторить загрузку', exact: true }).click();
   await expect(page.locator('#storageRecovery')).toHaveCount(0);

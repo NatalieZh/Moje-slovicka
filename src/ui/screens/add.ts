@@ -5,21 +5,38 @@ import { copy } from '../../locales/index.js';
 import { parseCardFile } from '../../application/card-files.js';
 import { createImportPreview, defaultChoice, bulkChoices, type BulkChoice, type ImportPreview, type ImportCounts } from '../../application/import-plan.js';
 import type { UiContext } from '../context.js';
-import { element, field, escapeHtml } from '../dom.js';
+import { element, field, escapeHtml, readFileText } from '../dom.js';
 
 export class AddScreen {
   private preview?: ImportPreview;
+  private completed?: ImportCounts;
+  private bulkResult?: { updated: number; added: number; skipped: number; choice: BulkChoice };
   constructor(private readonly ui: UiContext) {}
 
   async load(file: File, report: (message: string) => Promise<void>): Promise<void> {
     const snapshot = this.ui.snapshot(), language = snapshot.activeLanguage;
     this.cancel();
-    const text = await file.text(); await report(copy.checkingCards);
+    const text = await readFileText(file); await report(copy.checkingCards);
     this.preview = createImportPreview(parseCardFile(JSON.parse(text)), language, snapshot);
     this.renderPreview();
   }
 
-  cancel(): void { this.preview = undefined; element('importPreview').innerHTML = ''; }
+  cancel(): void {
+    this.preview = undefined;
+    this.completed = undefined;
+    this.bulkResult = undefined;
+    element('importPreview').replaceChildren();
+  }
+
+  localize(): void {
+    if (this.completed) this.renderResult();
+    if (!this.preview?.rows.length) return;
+    const choices = this.preview.rows.map((_, index) => field(`import-choice-${index}`).value);
+    const bulkChoice = field('bulkChoice').value;
+    this.renderPreview(choices);
+    field('bulkChoice').value = bulkChoice;
+    this.renderBulkResult();
+  }
 
   updateTargetNotice(): void {
     const { activeLanguage } = this.ui.snapshot();
@@ -68,7 +85,7 @@ export class AddScreen {
     controls.querySelector('button')?.focus();
   }
 
-  private renderPreview(): void {
+  private renderPreview(choices?: string[]): void {
     const preview = this.preview;
     if (!preview?.rows.length) { element('importPreview').innerHTML = ''; return; }
     const count = preview.rows.filter(row => row.candidates.length).length;
@@ -81,15 +98,22 @@ export class AddScreen {
         if (row.repeatOf !== undefined) warnings.push(copy.importRepeat(row.repeatOf + 1));
         if (row.candidates.length) warnings.push(row.exactId ? copy.importExactMatch : copy.importSimilarMatch);
         const options = row.candidates.map((candidate, candidateIndex) => `<option value="update:${escapeHtml(candidate.id)}">${row.candidates.length > 1 ? copy.importUpdateNumbered(candidateIndex + 1) : copy.importUpdate}</option>`).join('');
-        return `<div class="word import-entry ${index === preview.rows.length - 1 ? 'import-entry-last' : ''}" style="display:block"><strong>${escapeHtml(card.word)}</strong> <span class="count">${escapeHtml(card.translation)}</span><div class="count">${escapeHtml(card.context)}</div><div class="count">${escapeHtml(card.book === undefined ? copy.importBookOmitted : card.book || copy.noBook)}</div>${warnings.map(text => `<div class="warning">${text}</div>`).join('') || `<div class="count">${copy.createCard}</div>`}<div class="flex import-image-controls" id="import-image-${index}">${this.imageControls(index)}</div><div class="field"><label for="import-choice-${index}">${copy.importAction}</label><select id="import-choice-${index}" class="import-choice" data-change="importChoice" data-choice="${index}"><option value="skip" ${choice === 'skip' ? 'selected' : ''}>${copy.importSkip}</option>${options}<option value="add" ${choice === 'add' ? 'selected' : ''}>${copy.importAdd}</option></select><div id="import-match-${index}" class="count import-match" aria-live="polite"></div></div></div>`;
+        return `<div class="word import-entry ${index === preview.rows.length - 1 ? 'import-entry-last' : ''}" style="display:block"><strong>${escapeHtml(card.word)}</strong> <span class="count">${escapeHtml(card.translation)}</span><div class="count">${escapeHtml(card.context)}</div><div class="count">${escapeHtml(card.book === undefined ? copy.importBookOmitted : card.book || copy.noBook)}</div>${warnings.map(text => `<div class="warning">${text}</div>`).join('') || `<div class="count">${copy.createCard}</div>`}<div class="flex import-image-controls" id="import-image-${index}">${this.imageControls(index, row.attachment)}</div><div class="field"><label for="import-choice-${index}">${copy.importAction}</label><select id="import-choice-${index}" class="import-choice" data-change="importChoice" data-choice="${index}"><option value="skip" ${choice === 'skip' ? 'selected' : ''}>${copy.importSkip}</option>${options}<option value="add" ${choice === 'add' ? 'selected' : ''}>${copy.importAdd}</option></select><div id="import-match-${index}" class="count import-match" aria-live="polite"></div></div></div>`;
       }).join('') + `<div class="flex"><button class="btn" data-click="commitImport">${copy.importConfirm}</button><button class="secondary" data-click="cancelImport">${copy.cancel}</button></div></div>`;
-    preview.rows.forEach((_, index) => this.showChoice(index));
+    preview.rows.forEach((_, index) => {
+      if (choices) field(`import-choice-${index}`).value = choices[index];
+      this.updateMatch(index);
+    });
     this.updateTargetNotice();
   }
 
   showChoice(index: number): void {
-    const bulkResult = document.getElementById('importBulkResult');
-    if (bulkResult) bulkResult.textContent = '';
+    this.bulkResult = undefined;
+    this.renderBulkResult();
+    this.updateMatch(index);
+  }
+
+  private updateMatch(index: number): void {
     const row = this.preview?.rows[index];
     const select = document.querySelector<HTMLSelectElement>(`[data-choice="${index}"]`);
     const summary = document.getElementById(`import-match-${index}`);
@@ -105,13 +129,23 @@ export class AddScreen {
     const choices = bulkChoices(this.preview, choice);
     choices.forEach((value, index) => {
       const select = document.querySelector<HTMLSelectElement>(`[data-choice="${index}"]`);
-      if (select) { select.value = value; this.showChoice(index); }
+      if (select) { select.value = value; this.updateMatch(index); }
     });
     const updated = choices.filter(value => value.startsWith('update:')).length;
     const added = choices.filter(value => value === 'add').length;
     const skipped = choices.filter(value => value === 'skip').length;
-    element('importBulkResult').textContent = copy.importBulkResult(updated, added, skipped) +
-      (choice === 'update' && skipped ? copy.importBulkSkipped : '');
+    this.bulkResult = { updated, added, skipped, choice };
+    this.renderBulkResult();
+  }
+
+  private renderBulkResult(): void {
+    const result = document.getElementById('importBulkResult');
+    if (!result) return;
+    const summary = this.bulkResult;
+    result.textContent = summary
+      ? copy.importBulkResult(summary.updated, summary.added, summary.skipped) +
+        (summary.choice === 'update' && summary.skipped ? copy.importBulkSkipped : '')
+      : '';
   }
 
   async commit(): Promise<void> {
@@ -124,6 +158,13 @@ export class AddScreen {
     const counts: ImportCounts = { created: 0, updated: 0, skipped: 0 };
     if (!await this.ui.commit(() => this.ui.commands().importCards(preview, choices, counts))) return;
     this.preview = undefined;
-    element('importPreview').innerHTML = `<div class="panel"><strong>${copy.importDone}</strong><p>${copy.importResult(counts.created, counts.updated, counts.skipped)}</p></div>`;
+    this.completed = counts;
+    this.renderResult();
+  }
+
+  private renderResult(): void {
+    if (!this.completed) return;
+    const { created, updated, skipped } = this.completed;
+    element('importPreview').innerHTML = `<div class="panel"><strong>${copy.importDone}</strong><p>${copy.importResult(created, updated, skipped)}</p></div>`;
   }
 }

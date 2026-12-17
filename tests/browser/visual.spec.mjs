@@ -85,6 +85,8 @@ async function compare(page, reference, label, testInfo, selector) {
     // Keep the historical comparison focused on unchanged layout and content.
     let screenshotStyle = `
       * { transition: none !important; }
+      .nav { grid-template-columns: repeat(5, 1fr) !important; }
+      .nav [data-p="settings"] { display: none !important; }
       .nav [data-p="study"] svg { visibility: hidden !important; }
       .nav button.active b, .studyface-answer { background: var(--panel) !important; }
       .studyface { border-color: var(--line) !important; }

@@ -6,8 +6,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'dist');
 await mkdir(output, { recursive: true });
 // Explicit allowlist: never copy the workspace or personal exports wholesale.
-const { pageText, uiLocale } = await import('../dist/js/locales/index.js');
-const page = { ...pageText, locale: uiLocale };
+const { pageText } = await import('../dist/js/locales/ru-page.js');
+const { defaultUiLocale } = await import('../dist/js/locales/index.js');
+const page = { ...pageText, locale: defaultUiLocale };
 const template = await readFile(resolve(root, 'index.html'), 'utf8');
 const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (!Object.hasOwn(page, key)) throw new Error('Unknown page translation: ' + key);

@@ -542,12 +542,10 @@ test('both Czech dictionaries use Czech grammar and sorting independently of Rus
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
   const brand = page.locator('.brand');
   const tagline = brand.locator('small');
-  await expect(tagline).toHaveText('slova s příběhem');
-  await expect(tagline).toHaveAttribute('lang', 'cs');
+  await expect(tagline).toHaveText('слова с историей');
   const brandColor = await brand.evaluate(node => getComputedStyle(node).color);
   await selectDictionary(page, 'cs-uk');
-  await expect(tagline).toHaveText('slova s příběhem');
-  await expect(tagline).toHaveAttribute('lang', 'cs');
+  await expect(tagline).toHaveText('слова с историей');
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata']);
   await expect(page.locator('#wordList')).toContainText('В книге: hradu');
   await expect(page.locator('#library h1')).toHaveText('Все слова');
@@ -560,7 +558,7 @@ test('both Czech dictionaries use Czech grammar and sorting independently of Rus
   await expect(page.locator('#dictionaryPair')).toHaveAttribute('aria-description', 'Чешский ↔ украинский');
   await expect(page.locator('body')).toHaveClass(/dark/);
   await selectDictionary(page, 'cs-ru');
-  await expect(tagline).toHaveText('slova s příběhem');
+  await expect(tagline).toHaveText('слова с историей');
   await page.locator('[data-p=library]').click();
   await expect(page.locator('#wordList strong')).toHaveText(['ten hrad', 'ta chata', 'ten kotec']);
   expect(await stored(page)).toEqual(snapshot);

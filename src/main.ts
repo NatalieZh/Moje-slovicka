@@ -1,4 +1,5 @@
 import { LocalStorageRepository } from './infrastructure/local-storage-repository.js';
+import { InterfaceLanguagePreference } from './infrastructure/interface-language-preference.js';
 import { LocalThemePreference } from './infrastructure/theme-preference.js';
 import { VocabularyApplication } from './application/vocabulary-application.js';
 import { mountApp } from './ui/app.js';
@@ -10,4 +11,8 @@ const storage = {
   getItem: (key: string): string | null => localStorage.getItem(key),
   setItem: (key: string, value: string): void => localStorage.setItem(key, value)
 };
-mountApp(new VocabularyApplication(new LocalStorageRepository(storage, sample, createId), createId), new LocalThemePreference(storage));
+mountApp(
+  new VocabularyApplication(new LocalStorageRepository(storage, sample, createId), createId),
+  new LocalThemePreference(storage),
+  new InterfaceLanguagePreference(storage)
+);

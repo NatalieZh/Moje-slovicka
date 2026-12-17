@@ -1,14 +1,14 @@
 import { copy, uiLocale } from '../locales/index.js';
+import { learningLanguages } from '../domain/learning-languages.js';
 import { imageAccept, imageStatus } from '../domain/media.js';
 import { CardPartPicker } from './card-part-picker.js';
 import { readImage } from './image-upload.js';
 import type { CardFields } from '../application/vocabulary-commands.js';
 import type { UiContext } from './context.js';
-import { element, field, errorMessage } from './dom.js';
+import { element, field, errorMessage, clearRequiredError } from './dom.js';
 const fields = { word: 'eWord', lemma: 'eLemma', translation: 'eTranslation', context: 'eContext', gender: 'eGender', book: 'eBook', note: 'eNote' } as const;
 
 type ImageDraft = { src: string; name: string; bytes?: number };
-const sizeFormat = new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 1 });
 
 function storedImageDraft(src: string): ImageDraft {
   let bytes: number | undefined;
@@ -89,11 +89,16 @@ export class CardEditor {
     name.textContent = draft.name;
     name.title = draft.name;
     const bytes = draft.bytes;
+    const sizeFormat = new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 1 });
     element('cardImageSize').textContent = bytes === undefined ? '' : bytes < 1000
       ? copy.cardImageBytes(sizeFormat.format(bytes)) : copy.cardImageKilobytes(sizeFormat.format(bytes / 1000));
   }
 
   private fill(card: Partial<CardFields>): void {
+    clearRequiredError(element<HTMLFormElement>('editForm'));
+    const { locale, translation } = learningLanguages[this.ui.snapshot().activeLanguage];
+    for (const id of ['eWord', 'eLemma', 'eContext']) element(id).lang = locale;
+    element('eTranslation').lang = translation;
     for (const [key, id] of Object.entries(fields)) field(id).value = card[key as keyof typeof fields] || '';
     this.initialPart = card.partOfSpeech ?? '';
     this.part.reset(this.initialPart);
