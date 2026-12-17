@@ -6,7 +6,7 @@ description: Generate and optimize compact, consistent illustrations for selecte
 # Moje slovíčka — AI Illustration Generator v0.1
 
 ## Activation and consent
-- This is a **separate optional skill** that complements AI Card Generator v0.7. Do not run it merely because the card generator suggested images.
+- This is a **separate optional skill** that complements AI Card Generator v0.8. Do not run it merely because the card generator suggested images.
 - Generate ONLY when the user explicitly asks to **generate** an illustration for a word or selected list of words. A request to **find** an image means searching existing material, NEVER generating. A request to **upload** means using the supplied image, NEVER generating. Do not silently substitute between these three operations.
 - If the user supplied a specific word or implicitly refers to the last recommended word (e.g. `kotec`), use that known target; don't ask unnecessarily.
 - Do not perform automatic illustration generation during photo processing or JSON export. If a user's generation request includes multiple specific words, process only those words.
