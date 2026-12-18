@@ -93,6 +93,8 @@ async function compare(page, reference, label, testInfo, selector) {
       .nav button b { width: auto !important; }
       .field select { appearance: auto !important; color-scheme: normal !important; }
       #dictionaryPicker, #langBtn, #importDictionary, #helpFilePair { display: none !important; }
+      /* Issue #54 adds a mark that the historical header does not have. */
+      .brand-icon { display: none !important; }
     `;
     // The compact progress and book actions intentionally differ from the historical home screen.
     if (['home', 'book editor'].includes(label)) {
@@ -136,10 +138,13 @@ for (const theme of ['light', 'dark']) {
         .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
         .book-editor-actions button { padding: 8px 10px; }
         .topright { flex-shrink: 0; }
-        @media (max-width: 360px) {
+        @media (max-width: 399px) {
           .brand { font-size: 20px; }
           .brand small { letter-spacing: 0.5px; }
           .topright .smallbtn { padding-inline: 8px; }
+        }
+        @media (max-width: 340px) {
+          .brand { font-size: 18px; }
         }
       ` });
       await page.goto('/');
@@ -182,6 +187,15 @@ for (const theme of ['light', 'dark']) {
           await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
         }
         if (screen === 'help') {
+          // Align the historical copy with localization and the current AI Skill download.
+          for (const [current, historical] of [
+            ['[data-i18n=helpEyebrow]', '#help .eyebrow'],
+            ['[data-i18n=helpAi]', '#help h3:text-is("AI Card Generator") + p'],
+            ['[data-i18n=downloadSkill]', '#help a[download]'],
+          ]) {
+            const text = await page.locator(current).textContent();
+            await reference.locator(historical).evaluate((element, value) => { element.textContent = value; }, text);
+          }
           const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть ответ.', { exact: false }).textContent();
           await reference.getByText('Для просмотра перевода нужно открыть карточку.', { exact: false })
             .evaluate((paragraph, text) => { paragraph.textContent = text; }, instructions);

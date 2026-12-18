@@ -602,8 +602,7 @@ test('dictionary picker supports keyboard, Escape, touch-sized options, and ligh
     if (pair === 'cs-ru') await expect(trigger.locator('[data-language=ru]')).toBeVisible();
     else await expect(trigger.locator('[data-language=uk]')).toBeVisible();
   }
-  const light = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
+  await expect(trigger).toHaveCSS('background-color', 'rgb(255, 254, 250)');
   await page.locator('#themeBtn').click();
-  const dark = await trigger.evaluate(element => getComputedStyle(element).backgroundColor);
-  expect(dark).not.toBe(light);
+  await expect(trigger).toHaveCSS('background-color', 'rgb(36, 39, 43)');
 });
