@@ -112,111 +112,123 @@ async function compare(page, reference, label, testInfo, selector) {
   });
 }
 
+async function compareScreens({ page, context, browser, baseURL }, testInfo, theme, { advisory = false } = {}) {
+  const snapshot = visualVocabulary();
+  const referenceContext = await browser.newContext({ baseURL, viewport: page.viewportSize() });
+  try {
+    await seedVocabulary(context, snapshot);
+    await seedVocabulary(referenceContext, snapshot);
+    const reference = await referenceContext.newPage();
+    await reference.route('**/*', route => {
+      if (route.request().url() === new URL('/__baseline.html', baseURL).href) {
+        return route.fulfill({ contentType: 'text/html', body: referenceHtml });
+      }
+      return route.abort();
+    });
+    await reference.goto('/__baseline.html');
+    await reference.locator('#home .hero p').evaluate(paragraph => paragraph.remove());
+    await reference.locator('#home h1 br').evaluate(lineBreak => {
+      const heading = lineBreak.parentElement;
+      lineBreak.replaceWith(' ');
+      heading.normalize();
+    });
+    // Bring the historical reference in line with the new secondary button dimensions.
+    await reference.addStyleTag({ content: `
+      .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
+      .book-editor-actions button { padding: 8px 10px; }
+      .topright { flex-shrink: 0; }
+      @media (max-width: 399px) {
+        .brand { font-size: 20px; }
+        .brand small { letter-spacing: 0.5px; }
+        .topright .smallbtn { padding-inline: 8px; }
+      }
+      @media (max-width: 340px) {
+        .brand { font-size: 18px; }
+      }
+    ` });
+    await page.goto('/');
+    const tagline = await page.locator('#brandTagline').textContent();
+    await reference.locator('.brand small').evaluate((element, text) => {
+      element.textContent = text;
+      element.lang = 'cs';
+    }, tagline);
+    await expect(page.locator('#total')).toHaveText('2');
+    await expect(reference.locator('#total')).toHaveText('2');
+    await expect(page.getByRole('status')).toHaveCount(0);
+    const pages = [page, reference];
+    if (theme === 'dark') {
+      for (const target of pages) await target.locator('#themeBtn').click();
+    }
+
+    const advisoryScreens = testInfo.project.name === 'mobile' ? ['import', 'help'] : ['help'];
+    const screens = advisory ? advisoryScreens : ['home', 'library', 'import', 'study', 'help'];
+    for (const screen of screens) {
+      for (const target of pages) await target.locator(`[data-p="${screen}"]`).click();
+      await expect(page.locator('#' + screen)).toBeVisible();
+      if (!advisory && advisoryScreens.includes(screen)) continue;
+      if (screen === 'library') {
+        await expect(page.locator('#wordList strong')).toHaveText(['ten kotec', 'se nedal']);
+        await expect(page.locator('#wordList')).toContainText('Начальная форма: nedat se');
+        await expect(page.locator('#wordList img')).toBeVisible();
+        // Keep the text-only result visible behind the card editor for its comparison too.
+        for (const target of pages) await target.locator('#search').fill('вольера');
+        await compare(page, reference, 'library without illustrations', testInfo);
+      }
+      if (screen === 'study') {
+        await expect(page.locator('#studyFace h2')).toHaveText('se nedal');
+        await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
+        await expect(page.locator('#studyFace img')).toHaveCount(0);
+        for (const target of pages) {
+          await target.locator('#studyFace').click();
+          const image = target.locator('#studyFace img');
+          await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(24);
+        }
+        await expect(page.locator('#studyFace h2')).toHaveText('не сдался');
+        await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
+        await reference.locator('#studyFace .eyebrow').evaluate(label => label.remove());
+        await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
+      }
+      if (screen === 'help') {
+        // Align the historical copy with localization and the current AI Skill download.
+        for (const [current, historical] of [
+          ['[data-i18n=helpEyebrow]', '#help .eyebrow'],
+          ['[data-i18n=helpAi]', '#help h3:text-is("AI Card Generator") + p'],
+          ['[data-i18n=downloadSkill]', '#help a[download]'],
+        ]) {
+          const text = await page.locator(current).textContent();
+          await reference.locator(historical).evaluate((element, value) => { element.textContent = value; }, text);
+        }
+        const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть ответ.', { exact: false }).textContent();
+        await reference.getByText('Для просмотра перевода нужно открыть карточку.', { exact: false })
+          .evaluate((paragraph, text) => { paragraph.textContent = text; }, instructions);
+      }
+      if (screen !== 'library' && screen !== 'study') await compare(page, reference, screen, testInfo);
+    }
+
+    if (advisory) return;
+
+    for (const target of pages) {
+      await target.locator('[data-p=library]').click();
+      await target.locator('[data-edit="card-1"]').click();
+    }
+    await compare(page, reference, 'card editor', testInfo, '#modalBg');
+    for (const target of pages) {
+      await target.locator('#modalBg .smallbtn').click();
+      await target.locator('[data-p=home]').click();
+      await target.getByRole('button', { name: /Управление книгами/ }).click();
+      await target.locator('[data-book-edit="0"]').click();
+    }
+    await compare(page, reference, 'book editor', testInfo);
+  } finally {
+    await referenceContext.close();
+  }
+}
+
 for (const theme of ['light', 'dark']) {
   test(`${theme}: screens, study illustration, and editors match v0.4.18`, async ({ page, context, browser, baseURL }, testInfo) => {
-    const snapshot = visualVocabulary();
-    const referenceContext = await browser.newContext({ baseURL, viewport: page.viewportSize() });
-    try {
-      await seedVocabulary(context, snapshot);
-      await seedVocabulary(referenceContext, snapshot);
-      const reference = await referenceContext.newPage();
-      await reference.route('**/*', route => {
-        if (route.request().url() === new URL('/__baseline.html', baseURL).href) {
-          return route.fulfill({ contentType: 'text/html', body: referenceHtml });
-        }
-        return route.abort();
-      });
-      await reference.goto('/__baseline.html');
-      await reference.locator('#home .hero p').evaluate(paragraph => paragraph.remove());
-      await reference.locator('#home h1 br').evaluate(lineBreak => {
-        const heading = lineBreak.parentElement;
-        lineBreak.replaceWith(' ');
-        heading.normalize();
-      });
-      // Bring the historical reference in line with the new secondary button dimensions.
-      await reference.addStyleTag({ content: `
-        .secondary { display: inline-block; min-height: 40px; padding: 8px 14px; line-height: 22px; }
-        .book-editor-actions button { padding: 8px 10px; }
-        .topright { flex-shrink: 0; }
-        @media (max-width: 399px) {
-          .brand { font-size: 20px; }
-          .brand small { letter-spacing: 0.5px; }
-          .topright .smallbtn { padding-inline: 8px; }
-        }
-        @media (max-width: 340px) {
-          .brand { font-size: 18px; }
-        }
-      ` });
-      await page.goto('/');
-      const tagline = await page.locator('#brandTagline').textContent();
-      await reference.locator('.brand small').evaluate((element, text) => {
-        element.textContent = text;
-        element.lang = 'cs';
-      }, tagline);
-      await expect(page.locator('#total')).toHaveText('2');
-      await expect(reference.locator('#total')).toHaveText('2');
-      await expect(page.getByRole('status')).toHaveCount(0);
-      const pages = [page, reference];
-      if (theme === 'dark') {
-        for (const target of pages) await target.locator('#themeBtn').click();
-      }
-
-      for (const screen of ['home', 'library', 'import', 'study', 'help']) {
-        for (const target of pages) await target.locator(`[data-p="${screen}"]`).click();
-        await expect(page.locator('#' + screen)).toBeVisible();
-        if (screen === 'library') {
-          await expect(page.locator('#wordList strong')).toHaveText(['ten kotec', 'se nedal']);
-          await expect(page.locator('#wordList')).toContainText('Начальная форма: nedat se');
-          await expect(page.locator('#wordList img')).toBeVisible();
-          // Keep the text-only result visible behind the card editor for its comparison too.
-          for (const target of pages) await target.locator('#search').fill('вольера');
-          await compare(page, reference, 'library without illustrations', testInfo);
-        }
-        if (screen === 'study') {
-          await expect(page.locator('#studyFace h2')).toHaveText('se nedal');
-          await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
-          await expect(page.locator('#studyFace img')).toHaveCount(0);
-          for (const target of pages) {
-            await target.locator('#studyFace').click();
-            const image = target.locator('#studyFace img');
-            await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBe(24);
-          }
-          await expect(page.locator('#studyFace h2')).toHaveText('не сдался');
-          await expect(page.locator('#studyFace .eyebrow')).toHaveCount(0);
-          await reference.locator('#studyFace .eyebrow').evaluate(label => label.remove());
-          await compare(page, reference, 'study answer with illustration', testInfo, '#studyArea');
-        }
-        if (screen === 'help') {
-          // Align the historical copy with localization and the current AI Skill download.
-          for (const [current, historical] of [
-            ['[data-i18n=helpEyebrow]', '#help .eyebrow'],
-            ['[data-i18n=helpAi]', '#help h3:text-is("AI Card Generator") + p'],
-            ['[data-i18n=downloadSkill]', '#help a[download]'],
-          ]) {
-            const text = await page.locator(current).textContent();
-            await reference.locator(historical).evaluate((element, value) => { element.textContent = value; }, text);
-          }
-          const instructions = await page.getByText('Нажмите на карточку, чтобы увидеть ответ.', { exact: false }).textContent();
-          await reference.getByText('Для просмотра перевода нужно открыть карточку.', { exact: false })
-            .evaluate((paragraph, text) => { paragraph.textContent = text; }, instructions);
-        }
-        if (screen !== 'library' && screen !== 'study') await compare(page, reference, screen, testInfo);
-      }
-
-      for (const target of pages) {
-        await target.locator('[data-p=library]').click();
-        await target.locator('[data-edit="card-1"]').click();
-      }
-      await compare(page, reference, 'card editor', testInfo, '#modalBg');
-      for (const target of pages) {
-        await target.locator('#modalBg .smallbtn').click();
-        await target.locator('[data-p=home]').click();
-        await target.getByRole('button', { name: /Управление книгами/ }).click();
-        await target.locator('[data-book-edit="0"]').click();
-      }
-      await compare(page, reference, 'book editor', testInfo);
-    } finally {
-      await referenceContext.close();
-    }
+    await compareScreens({ page, context, browser, baseURL }, testInfo, theme);
+  });
+  test(`${theme}: Help and mobile Import match v0.4.18`, { tag: '@pages-advisory' }, async ({ page, context, browser, baseURL }, testInfo) => {
+    await compareScreens({ page, context, browser, baseURL }, testInfo, theme, { advisory: true });
   });
 }
